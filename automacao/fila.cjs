@@ -1,6 +1,7 @@
 'use strict'
 const {webcrypto:crypto}=require('node:crypto')
 const {setTimeout:esperar}=require('node:timers/promises')
+const {caracteristicas,fraseCurta}=require('./destaques.cjs')
 const base='https://api.github.com/repos/camilagermanoo/painel'
 const zona={timeZone:'America/Sao_Paulo'}
 const dia=t=>t.toLocaleDateString('sv-SE',zona)
@@ -21,7 +22,7 @@ function elegivel(p,instante){
   if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname==='/'||
     !['s.shopee.com.br','shopee.com.br','www.shopee.com.br','shope.ee'].includes(u.hostname))return false
  }catch{return false}
- const ds=String(p.destaques||'').split(';').map(s=>s.trim())
+ const ds=caracteristicas(p.nome,p.destaques).itens
  return [2,3].includes(ds.length)&&new Set(ds.map(s=>s.toLowerCase())).size===ds.length&&ds.every(textoSeguro)
 }
 
@@ -72,16 +73,16 @@ async function redigir(nome,destaques){
 async function ciclo({ler,salvar,ia=redigir,relogio=()=>new Date()}){
  const a=await ler(),item=escolher(a.dados.docs,relogio())
  if(!item)return 'sem oferta'
- const {data,horario,pid,p}=item,ds=p.destaques.split(';').map(x=>x.trim())
+ const {data,horario,pid,p}=item,{titulo,itens:ds}=caracteristicas(p.nome,p.destaques)
  const ordem=await ia(p.nome,ds)
  if(!Array.isArray(ordem)||![2,3].includes(ordem.length)||new Set(ordem).size!==ordem.length||
     !ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length))return 'recusada'
- const partes=ordem.map(i=>ds[i]),desc=partes.slice(0,-1).join(', ')+' e '+partes.at(-1)+'.'
+ const desc=fraseCurta(ordem.map(i=>ds[i]))
  if(desc.length>150)return 'recusada'
  const b=await ler(),docs=b.dados.docs
  if(a.sha!==b.sha||JSON.stringify(escolher(docs,relogio()))!==JSON.stringify(item))return 'alterada'
  const aviso=docs['config/geral']?.aviso
- const txt=['🔥 *'+p.nome+'*',desc,'❌ De '+brl(p.antigo)+'\n✅ *Por '+brl(p.preco)+'*','🛒 Garanta o seu: '+p.whatsapp,aviso].filter(Boolean).join('\n\n')
+ const txt=['🔥 *'+titulo+'*',desc,'❌ De '+brl(p.antigo)+'\n✅ *Por '+brl(p.preco)+'*','🛒 Garanta o seu: '+p.whatsapp,aviso].filter(Boolean).join('\n\n')
  docs["config/redacao"].ultima=relogio().toISOString()
  const fila=docs['fila/'+data]??={itens:{}}
  const id='ia-'+crypto.randomUUID()

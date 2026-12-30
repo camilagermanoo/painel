@@ -30,3 +30,14 @@ vm.runInNewContext(html.slice(html.indexOf('function waPreview()'),html.indexOf(
 assert.doesNotMatch(campos['wa-preview'].textContent,/comissão|8%/i)
 assert.ok(campos['wa-preview'].textContent.endsWith(itens[0][1].whatsapp))
 console.log('Comissão privada e mensagem OK')
+const fonte=html.slice(html.indexOf('// Início das características'),html.indexOf('let iaConfig='))
+vm.runInNewContext(fonte,ctx)
+const nome='Fone Bluetooth 5.3 Original Cancelamento de Ruído + Bateria 30h À Prova D’Água'
+const sug=ctx.caracteristicas(nome)
+ctx.waActive={p:{...itens[0][1],nome,pct:33,preco:115,antigo:250},titulo:sug.titulo}
+ctx.$('wa-desc').value=ctx.fraseCurta(sug.itens)
+ctx.waPreview()
+assert.equal(campos['wa-save'].disabled,false)
+assert.match(campos['wa-preview'].textContent,/Fone Bluetooth 5.3\*\n\nCancelamento de ruído e bateria de 30 h\./)
+assert.doesNotMatch(campos['wa-preview'].textContent,/33%|37,95|comissão/i)
+console.log('Prévia preenchida e botão habilitado OK')

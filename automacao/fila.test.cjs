@@ -66,3 +66,26 @@ test('GitHub simulado preserva dados e exige SHA na gravação',async t=>{
  await repo.salvar({sha:'a',dados})
  assert.deepEqual((await repo.ler()).dados,dados)
 })
+
+const {caracteristicas,fraseCurta}=require('./destaques.cjs')
+const fone='Fone Bluetooth 5.3 Original Cancelamento de Ruído + Bateria 30h À Prova D’Água'
+test('campos vazios usam apenas especificações explícitas e mantêm o modelo',async()=>{
+ const f=criar(),p=f.docs['produtos/123']
+ p.nome=p.iaNome=fone
+ p.destaques=p.iaDetalhes=''
+ assert.equal(await ciclo(f),'agendada')
+ const [x]=Object.values(f.docs['fila/2026-01-02'].itens)
+ assert.ok(x.txt.startsWith('🔥 *Fone Bluetooth 5.3*\n\nCancelamento de ruído e bateria de 30 h.'))
+ assert.equal(x.produto,fone)
+ assert.equal(x.txt.split('Bluetooth').length,2)
+ assert.ok(x.txt.endsWith(p.whatsapp))
+})
+test('dados manuais prevalecem e negações não viram benefícios',()=>{
+ assert.equal(fraseCurta(caracteristicas(fone,'Microfone integrado;USB-C').itens),'Microfone integrado e USB-C.')
+ for(const nome of ['Fone sem cancelamento de ruído','Fone Bluetooth não possui GPS','Mouse básico','Capa para fone Bluetooth 5.3'])assert.deepEqual(caracteristicas(nome).itens,[])
+})
+test('painel e serviço executam as mesmas regras de extração',()=>{
+ const fs=require('node:fs'),path=require('node:path')
+ const fonte=fs.readFileSync(path.join(__dirname,'destaques.cjs'),'utf8').split('module.exports')[0]
+ assert.ok(fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').includes(fonte))
+})

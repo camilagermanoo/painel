@@ -19,3 +19,9 @@ Antes de compartilhar, confira a oferta e o aviso comercial da plataforma. A ent
 ## Testes sem credenciais
 
 Execute `node automacao/teste.cjs` e `node automacao/fila.test.cjs`. O teste de persistência utiliza um repositório simulado e uma chave fictícia.
+
+## Características na prévia
+
+Quando o cadastro não contém destaques, o painel sugere especificações presentes no título do anúncio e encurta o cabeçalho da mensagem. A extração local funciona sem chave e sem chamada externa. Com a redação autorizada e a Prompt API do navegador já disponível, o modelo local pode selecionar e ordenar os trechos. O painel não baixa o modelo. Uma edição manual prevalece sobre respostas tardias. A sugestão não comprova as alegações da loja.
+
+O serviço Node usa a mesma extração quando o produto autorizado tem o campo vazio e só prepara a fila se encontrar pelo menos dois destaques válidos. Validade, autorização por produto e envio manual continuam em vigor. O código de extração está embutido também no HTML para manter a política de scripts do painel. O teste de paridade detecta diferenças.
