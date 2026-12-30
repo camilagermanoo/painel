@@ -27,10 +27,12 @@ function elegivel(p,instante){
  return [2,3].includes(ds.length)&&new Set(ds.map(s=>s.toLowerCase())).size===ds.length&&ds.every(textoSeguro)
 }
 
-function prioridadeOferta(p){
- const tech=/\b(fones?|headset|earbuds?|mouse|teclado|monitor|smartwatch|smartphone|celular|tablet|notebook|ssd|hdmi|usb|bluetooth|carregador|powerbank|c[aâ]mera|webcam|roteador|processador|placa de v[ií]deo|mem[oó]ria ram|gabinete gamer|console|controle gamer|caixa de som)\b/i.test(p.nome)
- const taxa=Number.isFinite(p.pct)&&p.pct>0&&p.pct<=100?p.pct:0
- return (tech?2:0)+(1-p.preco/p.antigo)*0.8+taxa/100*0.2
+const comercial=require('./comercial.cjs')
+async function observar(docs,p,pid,consulta,agora){
+ let valor
+ const estado=await consulta(p,pid,process.env,fetch,preco=>{valor=preco})
+ comercial.conferir(docs,pid,p,estado,valor,agora)
+ return estado
 }
 function escolher(docs,agora,reserva){
  if(docs['config/redacao']?.ativa!==true)return
@@ -60,9 +62,10 @@ function escolher(docs,agora,reserva){
  if(m===undefined)return
  const horario=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
  const alvo=new Date(data+'T'+horario+':00-03:00')
+ const analise=comercial.mapa(docs,agora)
  const ofertas=Object.entries(docs).filter(([k,p])=>k.startsWith('produtos/')&&
-   (!docs['config/redacao'].validar||identidade(p,k.slice(9)))&&elegivel(p,alvo)&&!ids.has(k.slice(9))&&!nomes.has(chave(p.nome))&&!links.has(p.whatsapp))
- ofertas.sort(([,a],[,b])=>prioridadeOferta(b)-prioridadeOferta(a))
+   !analise.get(k.slice(9))?.alertas.length&&(!docs['config/redacao'].validar||identidade(p,k.slice(9)))&&elegivel(p,alvo)&&!ids.has(k.slice(9))&&!nomes.has(chave(p.nome))&&!links.has(p.whatsapp))
+ ofertas.sort(([a],[b])=>analise.get(b.slice(9)).prioridade-analise.get(a.slice(9)).prioridade)
  if(ofertas.length)return {data,horario,pid:ofertas[0][0].slice(9),p:ofertas[0][1]}
 }
 
@@ -138,7 +141,7 @@ async function monitorar({ler,salvar,relogio=()=>new Date(),consulta=consultar,i
  })
  if(!alvo)return cfg.validar?'sem verificação':'inativo'
  const [id,x]=alvo,p=docs['produtos/'+x.pid],instante=new Date(data+'T'+x.hora+':00-03:00')
- const verificar=async(p,pid)=>{try{return await consulta(p,pid)}catch{return 'pendente'}}
+ const verificar=async(p,pid)=>{try{return await observar(docs,p,pid,consulta,agora)}catch{return 'pendente'}}
  const apta=p&&elegivel(p,new Date(Math.max(+agora,+instante)))&&x.iaLink===p.whatsapp&&x.iaPreco===p.preco&&x.iaAntigo===p.antigo&&x.produto===p.nome
  let status=apta?await verificar(p,x.pid):'cadastro alterado'
  if(x.txt!==x.textoGerado)status='edição manual'
@@ -183,12 +186,28 @@ function assinaturaPreco(p){
 async function conferirProduto({ler,salvar,consulta=consultar,relogio=()=>new Date()}){
  const base=await ler(),docs=base.dados.docs
  const pedido=Object.entries(docs).filter(([k,v])=>k.startsWith('config/preco-')&&v?.estado==='solicitada').sort((a,b)=>a[1].em-b[1].em)[0]?.[1]
- if(!pedido)return
+ if(!pedido){
+  // Uma observação por dia e anúncio, somente com adesão explícita.
+  const instante=relogio(),hoje=dia(instante)
+  if(hora(instante)<'09:00'||hora(instante)>='22:00')return
+  for(const [k,h] of Object.entries(docs)){
+   if(!k.startsWith('historico/')||!h?.acompanhar||h.tentativa===hoje)continue
+   const id=k.slice('historico/'.length),p=docs['produtos/'+id]
+   if(p?.prog!=='shopee'||h.chave!==comercial.chave(p)||!identidade(p,id)||p.cupom||p.varia)continue
+   if(h.pontos.some(x=>x.fonte==='shopee'&&x.data===hoje))continue
+   h.tentativa=hoje
+   try{h.estado=await observar(docs,p,id,consulta,instante)}catch{h.estado='pendente'}
+   h.em=+instante
+   await salvar(base)
+   return h.estado
+  }
+  return
+ }
  const p=docs['produtos/'+pedido.pid]
  let estado='cadastro alterado'
  if(p?.prog==='shopee'&&pedido.assinatura===assinaturaPreco(p)){
   if(+relogio()-pedido.em>600000)estado='expirada'
-  else try{estado=await consulta(p,pedido.pid)}catch{estado='pendente'}
+  else try{estado=await observar(docs,p,pedido.pid,consulta,relogio())}catch{estado='pendente'}
  }
  pedido.estado=estado
  pedido.em=+relogio()

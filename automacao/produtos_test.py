@@ -222,6 +222,50 @@ with sync_playwright() as pw:
     p.set_viewport_size(dict(width=1440,height=900))
     p.click('#ag-lista a[href="#produtos"]')
     p.locator('#s-produtos').wait_for()
+    p.evaluate('''async()=>{
+        const db=await window.claude.use('db')
+        window.hist=db.doc('historico/0')
+        await hist.set({chave:JSON.stringify(['shopee',['45','123']]),pontos:[3,2,1].map(i=>({
+            data:new Date(Date.now()-i*86400000).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),
+            fonte:'shopee',valor:40}))})
+    }''')
+    p.click('nav a[href="#inteligencia"]')
+    p.click('#ic-como')
+    assert '15%' in p.inner_text('#ic-metodo')
+    p.click('#ic-metodo [data-close]')
+    assert p.locator('#ranking details').count()==15
+    p.click('#ic-mais')
+    assert p.locator('#ranking details').count()==21
+    p.fill('#ic-busca','camera 00')
+    p.select_option('#ic-modo','alerta')
+    assert p.locator('#ranking summary').count()==1
+    p.click('#ranking summary')
+    assert 'abaixo da mediana' in p.inner_text('.ic-painel .sinal')
+    assert p.locator('.ic-painel time').count()==3
+    p.click('[data-acompanhar="0"]')
+    p.locator('[data-acompanhar="0"]').filter(has_text='Pausar').wait_for()
+    assert p.evaluate('async()=> (await hist.get()).data().acompanhar')
+    p.select_option('#ic-modo','seguindo')
+    p.click('#ranking [data-ep="0"]')
+    p.fill('#p-nota','5,1')
+    p.click('#f-pro .pri')
+    assert 'avaliação' in p.inner_text('#p-erro')
+    p.fill('#p-nota','4,8')
+    p.click('#f-pro .pri')
+    assert '4,8 de 5' in p.inner_text('#ranking .ic-painel')
+    p.set_viewport_size(dict(width=360,height=740))
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    p.click('[data-abrir-produto="0"]')
+    p.locator('#s-produtos .pd[open]').wait_for()
+    assert p.input_value('#p-q')=='Câmera 00'
+    assert 'mediana' in p.inner_text('.pd[open]')
+    p.click('#menu-toggle')
+    p.click('nav a[href="#visao"]')
+    p.click('#linha')
+    assert p.get_attribute('#linha','aria-pressed')=='true'
+    p.click('#barras')
+    assert p.get_attribute('#linha','aria-pressed')=='false'
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors
-    print('Produtos OK')
+    print('Produtos, WhatsApp, Agentes, Inteligência e Visão geral OK')
     browser.close()

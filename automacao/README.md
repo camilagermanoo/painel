@@ -12,13 +12,13 @@ Configure no gerenciador de segredos do servidor, nunca no HTML, chat, Git, logs
 - PAINEL_GITHUB_TOKEN é um token restrito ao repositório com acesso de leitura e gravação de conteúdo. A instância produtiva escreve na main de camilagermanoo/painel.
 - OPENAI_API_KEY permite uso faturado. OPENAI_MODEL é opcional e tem padrão gpt-4.1-mini.
 
-A cada cinco minutos o serviço consulta dados.json. Quando autorizado, escolhe no máximo uma oferta por ciclo para a próxima vaga de hoje entre 09h e 21h40. Dá preferência ao maior desconto entre ofertas elegíveis. O modelo recebe apenas nome e destaques e seleciona a ordem dos trechos. Os valores, link e aviso do painel são acrescentados localmente. A revisão verifica se o cadastro mudou, mas não comprova estoque, preço na loja nem atribuição do link. A versão do arquivo é verificada novamente antes da gravação. Conflitos são tratados em novo ciclo. O indicador de última preparação registra a última inclusão, não a saúde do servidor.
+A cada cinco minutos o serviço consulta dados.json. Quando autorizado, escolhe no máximo uma oferta por ciclo para a próxima vaga de hoje entre 09h e 21h40. Usa a prioridade da aba Inteligência entre as ofertas elegíveis. O modelo recebe apenas nome e destaques e seleciona a ordem dos trechos. Os valores, link e aviso do painel são acrescentados localmente. A revisão verifica se o cadastro mudou, mas não comprova estoque, preço na loja nem atribuição do link. A versão do arquivo é verificada novamente antes da gravação. Conflitos são tratados em novo ciclo. O indicador de última preparação registra a última inclusão, não a saúde do servidor.
 
 Antes de compartilhar, confira a oferta e o aviso comercial da plataforma. A entrega para grupos criados pelo aplicativo não foi validada. A fila conserva o envio manual. Desative a preparação no painel e pare o processo para interromper as consultas.
 
 ## Testes sem credenciais
 
-Execute `node automacao/teste.cjs` e `node automacao/fila.test.cjs`. O teste de persistência utiliza um repositório simulado e uma chave fictícia.
+Execute `node automacao/teste.cjs` e `node --test automacao/*.test.cjs`. Para a navegação no Linux, use `python automacao/produtos_test.py` com Playwright e Chromium. O teste de persistência utiliza um repositório simulado e uma chave fictícia.
 
 ## Características na prévia
 
@@ -56,3 +56,23 @@ Buscar ofertas agora usa a mesma ação do WhatsApp. Revisar com IA usa a IA loc
 Em Produtos, Conferir preço solicita uma consulta avulsa da Shopee com os IDs do produto e da loja. O serviço de fila atualizado processa uma solicitação por minuto. Se quiser executar apenas as consultas de Produtos, use `node automacao/fila.cjs --somente-precos` em vez da instância completa, com PAINEL_CHAVE_BASE64, PAINEL_GITHUB_TOKEN, SHOPEE_APP_ID e SHOPEE_SECRET no ambiente privado. Esse modo não exige OpenAI. A consulta expira após dez minutos sem resposta e uma conferência positiva vale por cinco minutos. Não altera preço, oferta ou agendamento. O preço antigo é o do cadastro.
 
 Agentes mostra os resultados disponíveis no painel e as 12 atividades mais recentes entre os registros disponíveis. Não é um histórico completo nem um teste de conectividade. Um pedido registrado ou uma autorização não confirmam que o serviço esteja rodando.
+
+## Inteligência comercial
+
+Abra uma oferta em **Inteligência** para comparar o preço cadastrado com o histórico e consultar a composição da nota. A lista permite filtrar por loja, ofertas para revisar, histórico suficiente e acompanhamento diário. A classificação usa dados do próprio painel. A nota ajuda a escolher o que divulgar e não representa uma probabilidade de venda.
+
+- Desconto vale até 40 pontos. Cada 10% vale 8 pontos, considerando a menor redução entre a anunciada e a calculada em relação à mediana. Com histórico insuficiente o peso cai pela metade.
+- Procura vale até 25 pontos. Cada venda aprovada ou paga nos últimos 30 dias vale 5 pontos. A comparação com os 30 dias anteriores usa a loja e o nome normalizado. Produtos homônimos na mesma loja podem compartilhar a contagem.
+- Avaliação vale até 15 pontos, com 3 por estrela. O painel usa a nota de 1 a 5 cadastrada em Produtos ou a avaliação disponível no anúncio. A ausência de avaliação rende zero ponto.
+- Comissão estimada vale até 15 pontos, com 1 a cada R$ 2 por venda. O cálculo e a nota ficam no painel privado.
+- Tecnologia reconhecida no título vale 5 pontos. Cada componente é arredondado ao inteiro mais próximo.
+
+Em Prioridade, as ofertas sem alertas vêm primeiro. Dentro de cada grupo, produtos de tecnologia têm preferência, seguidos pela nota, desconto e taxa de comissão. As sugestões do WhatsApp mantêm a alternância entre lojas. As sugestões e novas reservas do serviço deste repositório ignoram ofertas com alerta. A classificação não reescreve a fila existente, não altera o robô de busca e não publica mensagens.
+
+### Como começar o histórico
+
+Use **Conferir preço** em Produtos para uma consulta avulsa. Para acompanhar diariamente, abra a oferta em Inteligência e clique em **Acompanhar preço diário**. O serviço de fila atualizado ou seu modo `--somente-precos` deve estar em execução com as credenciais da Shopee no servidor. Entre 9h e 22h de Brasília, o serviço tenta consultar um item por ciclo de um minuto, com prioridade para os pedidos avulsos. Cada anúncio acompanhado tem no máximo uma tentativa diária programada. Acompanhar ou pausar um anúncio independe da autorização da redação por IA. O status pode ser consultado em Agentes e nos detalhes da oferta.
+
+A série é construída a partir das novas observações. Mostra até 90 dias, com o último valor de cada dia por fonte, no banco criptografado do painel. Alterações de preço feitas no formulário são marcadas como cadastro. As consultas da Shopee só registram preços com loja, item e nome correspondentes e preço mínimo igual ao máximo, sem cupom ou variações. Uma divergência não altera o preço cadastrado. Não há importação retroativa de `precos.json`.
+
+Para avaliar o desconto, usamos a mediana dos preços observados na Shopee em pelo menos três dias distintos nos 30 dias anteriores, sem contar hoje. Se o preço cadastrado estiver igual ou acima da mediana ou o original informado for pelo menos 15% maior que ela, confira a loja antes de divulgar. O alerta indica uma diferença que merece revisão e não prova fraude. A mediana não garante preço de checkout, estoque ou frete.

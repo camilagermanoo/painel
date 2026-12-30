@@ -6,7 +6,7 @@ function identidade(p,pid){
  if(![loja,item].every(s=>/^[1-9]\d{0,15}$/.test(s)&&Number.isSafeInteger(+s)))return
  return {loja,item}
 }
-async function consultar(p,pid,env=process.env,request=fetch){
+async function consultar(p,pid,env=process.env,request=fetch,observar=()=>{}){
  const ids=identidade(p,pid)
  if(!ids)return 'sem ID'
  const {loja,item}=ids,app=env.SHOPEE_APP_ID,key=env.SHOPEE_SECRET
@@ -23,6 +23,7 @@ async function consultar(p,pid,env=process.env,request=fetch){
  const n=lista.find(o=>String(o.shopId)===loja&&String(o.itemId)===item)
  if(!n||!n.productName||![n.priceMin,n.priceMax,n.priceDiscountRate].every(v=>v!=null&&v!==''&&Number.isFinite(+v)))return 'pendente'
  if(n.productName.trim()!==p.nome.trim())return 'nome divergente'
+ if(+n.priceMin>0&&+n.priceMin===+n.priceMax)observar(+n.priceMin)
  if(+n.priceMin!==p.preco||+n.priceMax!==p.preco||+n.priceDiscountRate!==Math.round(100*(1-p.preco/p.antigo)))return 'preço divergente'
  return 'conferida'
 }

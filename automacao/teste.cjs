@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const html=fs.readFileSync('index.html','utf8')
 for(const [,s] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(s)
-const ctx={URL}
+const ctx={URL,comercial:require('./comercial.cjs')}
 vm.runInNewContext(html.match(/const LOJA=.*;/)[0]+'\n'+html.split('// início do planejador local')[1].split('// fim do planejador local')[0]+'\nthis.rodar=(...a)=>planejarWA(...a,LOJA)',ctx)
 const dia='2026-07-23'
 const itens=Array.from({length:45},(_,i)=>[String(i),{nome:'Item '+i,prog:'ml',antigo:100,preco:70,whatsapp:'https://meli.la/'+i}])
@@ -47,3 +47,8 @@ console.log('Prioridade de tecnologia, desconto e comissão OK')
 const recente=data=>sim([itens[0]],[{data,pid:'0',st:'enviada',hora:'09:00'}]).plano.length
 assert.equal(recente('2026-07-10'),0)
 assert.equal(recente('2026-07-09'),1)
+ctx.catalogo=catalogo
+ctx.analises=new Map([['3',{alertas:['Revisar oferta']}],['1',{alertas:[],prioridade:500}]])
+const planoComercial=vm.runInNewContext("planejarWA(catalogo,[],[],'2026-07-23',-1,LOJA,analises).plano",ctx)
+assert.deepEqual(Array.from(planoComercial,x=>x.id),['1','2','0'])
+console.log('Alertas e classificação das sugestões do WhatsApp OK')
