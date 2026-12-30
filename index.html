@@ -36,7 +36,7 @@ window.claude={use:async n=>{await dentro;return n=='db'?{doc,collection}:null}}
 const GUARDA='painel-acesso',lembra={le(){try{return JSON.parse(localStorage.getItem(GUARDA))}catch{return null}},poe(x){try{localStorage.setItem(GUARDA,JSON.stringify(x))}catch{}},tira(){try{localStorage.removeItem(GUARDA)}catch{}}};
 const hora=e=>new Date(e.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const $=i=>document.getElementById(i);
-const estado=()=>{const b=est.buscar,v=est.vendas;$('r-of').textContent=b?`Ofertas, ${hora(b)}: ${b.ok?'':'não deu certo. '}${b.msg}`:'Ofertas: ainda não rodou.';$('r-ve').textContent=v?`Vendas, ${hora(v)}: ${v.ok?'':'não deu certo. '}${v.msg}`:'Vendas: ainda não rodou.'};
+const estado=()=>{const b=est.buscar,v=est.vendas;const resultado=b?`Ofertas, ${hora(b)}: ${b.ok?'':'não deu certo. '}${b.msg}`:'Ofertas: ainda não rodou.';if($('r-of').textContent!==resultado)$('r-of').textContent=resultado;$('r-ve').textContent=v?`Vendas, ${hora(v)}: ${v.ok?'':'não deu certo. '}${v.msg}`:'Vendas: ainda não rodou.'};
 const comeca=()=>{document.documentElement.classList.remove('fechado');$('entrada').remove();abriu();
  const d=document.createElement('div');d.id='robo';d.className='empty';d.style.marginTop='0';d.innerHTML='<h2>Robô da Shopee</h2><p id="r-of"></p><p id="r-ve"></p><p class="mute">Ele roda sozinho perto das 8h10, 14h10 e 20h10. Pode atrasar alguns minutos.</p>';document.querySelector('#s-whatsapp .in').prepend(d);subs.push(estado);estado();
  const s=document.createElement('button');s.type='button';s.textContent='Sair do painel';s.style.marginTop='24px';s.onclick=()=>{lembra.tira();location.reload()};document.querySelector('#s-configuracao .in').append(s);
@@ -148,6 +148,7 @@ dialog::backdrop{background:#0b1726aa}
 .wa-tools{margin-top:25px}.wa-tools summary{cursor:pointer;padding:12px 0}
 @media(max-width:600px){#wa-rows button{padding:14px 9px;gap:9px;font-size:13px}#wa-rows small{font-size:11px}#wa-top{gap:10px}#wa-top button,#wa-top select{font-size:13px}}
 </style>
+<div class="row"><span id="agenda-resumo" class="mute" role="status"></span><button type="button" id="agenda-aplicar" hidden>Aplicar 39 ofertas das 9h às 22h</button></div>
 <div id="wa-top"><button id="wa-s">Sugestões</button><button id="wa-q">Na fila</button><select id="wa-day" aria-label="Dia"><option value="0">Hoje</option><option value="1" selected>Amanhã</option></select></div>
 <details class="wa-tools"><summary id="ia-state">Redação por IA · pausada</summary>
 <p class="mute">O painel sugere características pelo título. A fila automática de hoje depende do serviço em execução. Autorize cada oferta em Produtos. O envio ao grupo continua manual.</p>
@@ -160,14 +161,14 @@ dialog::backdrop{background:#0b1726aa}
 <button class="pri" id="wa-save">Adicionar à fila</button></dialog>
 <details class="wa-tools"><summary>Histórico e ferramentas manuais</summary><div class="kp" id="kb"></div><p class="mute">O painel prepara as ofertas e você envia. Os números acima contam o que foi marcado como enviado aqui.</p>
 <h2 style="margin-top:30px">Colar link pronto</h2><p class="mute">Cole o link de afiliado ou a mensagem inteira. O que o painel reconhecer, ele preenche; complete o resto.</p><form id="f-link"><div class="f"><label class="w">Link ou mensagem<textarea id="l-txt" style="min-height:96px" placeholder="https://"></textarea></label><label class="w">Nome do produto<input id="l-nome" required></label><label>De (R$, opcional)<input id="l-antigo" inputmode="decimal"></label><label>Por (R$)<input id="l-preco" inputmode="decimal" required></label><label>Programa<select id="l-prog"></select></label><label>Cupom (opcional)<input id="l-cupom"></label><label>Horário (vazio: agora)<input id="l-hora" type="time"></label></div><button class="pri">Pôr na fila</button></form>
-<h2 style="margin-top:36px">Fila do WhatsApp</h2><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end"><label>Dia<select id="q-dia"><option value="0">Hoje</option><option value="1">Amanhã</option></select></label><label>Quantas ofertas<input id="q-n" type="number" min="1" max="20" value="5"></label><label>Das<input id="q-de" type="time" value="09:00"></label><label>Até<input id="q-ate" type="time" value="21:00"></label><button id="q-ok" class="pri">Preparar ofertas</button></div><div id="fila"></div>
+<h2 style="margin-top:36px">Fila do WhatsApp</h2><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end"><label>Dia<select id="q-dia"><option value="0">Hoje</option><option value="1">Amanhã</option></select></label><label>Quantas ofertas<input id="q-n" type="number" min="1" max="39" value="39"></label><label>Das<input id="q-de" type="time" value="09:00"></label><label>Até<input id="q-ate" type="time" value="22:00"></label><button id="q-ok" class="pri">Preparar ofertas</button></div><div id="fila"></div>
 <div class="split" style="margin-top:36px"><div><h2>Oferta avulsa</h2><div class="f"><label>Produto<select id="o-pro"></select></label><label>Canal<select id="o-can"></select></label><label class="w">Mensagem<textarea id="o-txt"></textarea></label></div><div class="row"><button id="o-cop">Copiar mensagem</button><button id="o-ok" class="pri">Registrar como enviada</button><button id="o-err">Registrar falha</button></div></div>
 <div><h2>Últimos envios</h2><div id="t-env"></div></div></div></details></div></section>
 <section id="s-pesquisa" class="band" hidden><div class="in"><h2>Pesquisar produtos para divulgar</h2><p class="mute">A busca abre no site de cada loja. Achou um bom produto? Gere o link de afiliado no programa e guarde a ideia aqui.</p><div class="f"><label class="w">O que você procura<input id="s-q" type="search" placeholder="Ex.: fone bluetooth"></label></div><div class="row" id="s-l"></div>
 <h2 style="margin-top:36px">Ideias guardadas</h2><form id="f-ide"><div class="f"><label>Produto<input id="s-nome" required></label><label>Programa<select id="s-prog"></select></label><label class="w">Endereço da página (opcional)<input id="s-url" type="url" placeholder="https://"></label></div><button class="pri">Guardar ideia</button></form><div id="t-ide"></div></div></section>
 <section id="s-conteudo" class="band" hidden><div class="in"><h2>Planejar post</h2><form id="f-pos"><div class="f"><label class="w">Ideia do post<input id="k-nome" required placeholder="Ex.: 3 fones bons até R$ 150"></label><label>Rede<select id="k-rede"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select></label><label>Data<input id="k-data" type="date" required></label><label class="w">Produto (opcional)<select id="k-pid"></select></label><label class="w">Legenda (opcional)<textarea id="k-leg" style="min-height:90px"></textarea></label></div><button class="pri">Guardar post</button></form><h2 style="margin-top:36px">Seus posts</h2><div id="t-pos"></div></div></section>
 <section id="s-vitrine" class="band" hidden><div class="in"><div class="row sp"><h2>Vitrine</h2><div class="row"><select id="vt-can" aria-label="Links de qual canal"></select><button id="vt-cop" class="pri">Copiar como texto</button></div></div><p class="mute">Prévia só para você: seus seguidores ainda não conseguem abrir esta página.</p><div id="t-vit"></div><h2 style="margin-top:30px">Produtos na vitrine</h2><div id="t-esc"></div></div></section>
-<section id="s-configuracao" class="band" hidden><div class="in"><h2>Configuração</h2><form id="f-cfg" style="max-width:680px"><div class="f"><label class="w">Nome no painel<input id="c-nome" maxlength="40"></label><label class="w">Logo (PNG ou JPG)<input id="c-logo" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Meta de comissão por mês (R$)<input id="c-meta" inputmode="decimal"></label><label>Ofertas por dia<input id="c-n" type="number" min="1" max="20"></label><label>Começar a enviar às<input id="c-de" type="time"></label><label>Parar às<input id="c-ate" type="time"></label><label class="w">Aviso no fim das mensagens (opcional)<input id="c-aviso" placeholder="Ex.: #publi"></label></div><div class="row"><button class="pri">Salvar configuração</button><button type="button" id="c-tira" class="txt" hidden>Voltar à logo original</button></div></form></div></section>
+<section id="s-configuracao" class="band" hidden><div class="in"><h2>Configuração</h2><form id="f-cfg" style="max-width:680px"><div class="f"><label class="w">Nome no painel<input id="c-nome" maxlength="40"></label><label class="w">Logo (PNG ou JPG)<input id="c-logo" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Meta de comissão por mês (R$)<input id="c-meta" inputmode="decimal"></label><label>Ofertas por dia<input id="c-n" type="number" min="1" max="39"></label><label>Começar a enviar às<input id="c-de" type="time"></label><label>Parar às<input id="c-ate" type="time"></label><label class="w">Aviso no fim das mensagens (opcional)<input id="c-aviso" placeholder="Ex.: #publi"></label></div><div class="row"><button class="pri">Salvar configuração</button><button type="button" id="c-tira" class="txt" hidden>Voltar à logo original</button></div></form></div></section>
 </main></div></div>
 <dialog id="d-ven" aria-labelledby="h-ven"><form id="f-ven"><h2 id="h-ven">Venda</h2><div class="f">
 <label class="w">Produto<input id="v-produto" required list="lp"><datalist id="lp"></datalist></label>
@@ -279,7 +280,12 @@ function busca(){const q=$('s-q').value.trim(),e=encodeURIComponent(q),L=[['Shop
 $('s-q').oninput=busca;busca();
 function extras(){
  const im=/^data:image\/(png|jpeg|webp);base64,/.test(cfg.logo||'');$('c-tira').hidden=!im;const lg=im?cfg.logo:LOGO;if($('logo').src!=lg)$('logo').src=lg;$('nome').textContent=cfg.nome||'Painel de afiliados';
- if(!sujo){$('c-nome').value=cfg.nome||'';$('c-meta').value=inp(cfg.meta);$('c-n').value=cfg.n||5;$('c-de').value=cfg.de||'09:00';$('c-ate').value=cfg.ate||'21:00';$('c-aviso').value=cfg.aviso||''}
+ if(ready.config){
+  const ativa=+cfg.n===39&&cfg.de==='09:00'&&cfg.ate==='22:00'
+  $('agenda-aplicar').hidden=ativa
+  $('agenda-resumo').textContent=ativa?'39 ofertas por dia · 09h às 22h · Brasília · último horário às 21h40':cfg.n?'Agenda salva de '+cfg.n+' ofertas por dia':'Agenda sem limite diário salvo'
+ }
+ if(!sujo){$('c-nome').value=cfg.nome||'';$('c-meta').value=inp(cfg.meta);$('c-n').value=cfg.n||39;$('c-de').value=cfg.de||'09:00';$('c-ate').value=cfg.ate||'22:00';$('c-aviso').value=cfg.aviso||''}
  const mes=ymd(new Date).slice(0,7),V=all('vendas').filter(v=>v.st!='cancelada'),M=new Map;for(const v of V)M.set(v.data.slice(0,7),(M.get(v.data.slice(0,7))||0)+(+v.com||0));
  const tm=M.get(mes)||0;$('meta').innerHTML=cfg.meta>0?`<div class="row sp"><span>Meta do mês, todos os programas</span><strong>${brl(tm)} de ${brl(cfg.meta)}</strong></div><div class="meta"><i style="width:${Math.min(100,Math.max(0,tm/cfg.meta*100))}%"></i></div>`:'';
  const ms=[...M].sort((a,b)=>a[0]<b[0]?1:-1).slice(0,12),mx=Math.max(...ms.map(x=>x[1]),1e-9);$('g-mes').innerHTML=ms.map(([k,v])=>`<div class="b"><div><span>${esc(k.slice(5)+'/'+k.slice(0,4))}</span><span>${brl(v)}</span></div><i style="width:${Math.max(0,v/mx*100)}%"></i></div>`).join('')||'<p class="mute">Os meses aparecem aqui quando houver vendas.</p>';
@@ -308,12 +314,23 @@ document.addEventListener('change',e=>{const id=e.target.dataset?.ks;if(id&&okdb
 document.addEventListener('click',e=>{const d=e.target.dataset||{};if(d.kc)copia(posts.get(d.kc)?.leg||'','Legenda copiada.');if(d.kx&&okdb()){const x={...posts.get(d.kx)},r=db.doc('posts/'+d.kx);write(()=>r.delete()).then(()=>toast('Post removido.',()=>write(()=>r.set(x)).catch(fail)),fail)}});
 $('f-ide').onsubmit=async e=>{e.preventDefault();if(!okdb())return;try{await write(()=>db.collection('ideias').doc().set({nome:$('s-nome').value.trim(),prog:$('s-prog').value,url:$('s-url').value.trim(),em:Date.now()}));$('f-ide').reset();toast('Ideia guardada.')}catch(e){fail(e)}};
 const salvaCfg=x=>write(async()=>{const r=db.doc('config/geral'),s=await r.get();if(s.exists)await r.update(x);else await r.set(x)});
+$('agenda-aplicar').onclick=async e=>{
+ if(!okdb())return
+ if(sujo)return toast('Salve as alterações em Configuração primeiro.')
+ const b=e.currentTarget
+ b.disabled=true
+ try{
+  await salvaCfg({n:39,de:'09:00',ate:'22:00'})
+  padrao()
+  toast('Agenda salva. Use Buscar ofertas agora para completar a fila.')
+ }catch(e){fail(e)}finally{b.disabled=false}
+}
 $('f-cfg').oninput=()=>{sujo=true};
-$('f-cfg').onsubmit=async e=>{e.preventDefault();if(!okdb())return;const x={nome:$('c-nome').value.trim(),meta:num($('c-meta').value),n:Math.max(1,Math.min(20,+$('c-n').value||5)),de:$('c-de').value,ate:$('c-ate').value,aviso:$('c-aviso').value.trim()},f=$('c-logo').files[0];
+$('f-cfg').onsubmit=async e=>{e.preventDefault();if(!okdb())return;const x={nome:$('c-nome').value.trim(),meta:num($('c-meta').value),n:Math.max(1,Math.min(39,+$('c-n').value||39)),de:$('c-de').value,ate:$('c-ate').value,aviso:$('c-aviso').value.trim()},f=$('c-logo').files[0];
  try{if(f){const u=URL.createObjectURL(f),i=new Image;try{i.src=u;await i.decode()}catch{return toast('Não consegui abrir essa imagem. Use PNG ou JPG.')}const k=Math.min(1,400/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*k);c.height=Math.max(1,i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);x.logo=c.toDataURL('image/png');if(x.logo.length>150000)x.logo=c.toDataURL('image/webp',.85);if(x.logo.length>200000)return toast('A imagem ficou grande demais. Tente uma versão mais simples.')}
   await salvaCfg(x);sujo=false;$('c-logo').value='';padrao();toast('Configuração salva.')}catch(e){fail(e)}};
 $('c-tira').onclick=()=>{const l=cfg.logo;if(okdb())salvaCfg({logo:''}).then(()=>toast('Logo original de volta.',()=>salvaCfg({logo:l}).catch(fail)),fail)};
-const padrao=()=>{$('q-n').value=cfg.n||5;$('q-de').value=cfg.de||'09:00';$('q-ate').value=cfg.ate||'21:00'};
+const padrao=()=>{$('q-n').value=cfg.n||39;$('q-de').value=cfg.de||'09:00';$('q-ate').value=cfg.ate||'22:00'};
 addEventListener('hashchange',route);
 for(const i of FIL)$(i).onchange=()=>{try{localStorage.setItem('filtros',JSON.stringify(Object.fromEntries(FIL.map(i=>[i,$(i).value]))))}catch{}visao()};
 $('q').oninput=$('fst').onchange=()=>{lim=50;vendas()};
@@ -394,9 +411,18 @@ function fila_(){if($('fila').contains(document.activeElement)&&document.activeE
  const s=a.length?`<p class="mute">${a.length} na fila${env?`, ${env} da fila de hoje já ${env==1?'enviada':'enviadas'}`:''}. Confira o preço no site antes de enviar.</p>`+a.map(x=>{const p=prods.get(x.pid),c=p?.conf;return `<div class="of"><div><div class="num">${esc(x.hora)}</div><p class="mute" style="margin:4px 0">${x.data==h?'Hoje':esc(br(x.data).slice(0,5))}</p>${x.data==h&&mi(x.hora)<=ag?'<span class="tag">Hora de enviar</span>':''}</div><div><strong>${esc(x.produto)}</strong>${p?'<small class="wa-g">'+comissao(p)+'</small>':''}${c?` <span class="mute">preço salvo em ${esc(br(c).slice(0,5))}</span>`:''}<textarea id="ft-${esc(x.id)}" data-ft="${esc(x.id)}" aria-label="Mensagem de ${esc(x.produto)}">${esc(x.txt)}</textarea><div class="row"><a class="pri" target="_blank" rel="noopener" href="${esc(wa(x.txt))}">Abrir no WhatsApp</a><button data-fc="${esc(x.id)}">Copiar</button><button data-fe="${esc(x.id)}">Já enviei</button><button class="txt" data-fp="${esc(x.id)}">Tirar da fila</button></div></div></div>`}).join(''):`<p class="empty">${env?'Tudo enviado por hoje.':[...prods.values()].some(p=>/^https:\/\//.test(p.whatsapp||''))?'A fila está vazia. Escolha a quantidade e os horários e prepare as ofertas.':'Cadastre produtos com link para o WhatsApp na aba Produtos. Depois, volte aqui para preparar as ofertas.'}</p>`;
  if(s!=fh){fh=s;$('fila').innerHTML=s}}
 setInterval(fila_,60000);
-$('q-ok').onclick=()=>{if(!okdb())return;const n=new Date,am=+$('q-dia').value,data=day(ymd(n),am);let de=mi($('q-de').value||'09:00'),ate=mi($('q-ate').value||'21:00');if(!am)de=Math.max(de,Math.ceil((n.getHours()*60+n.getMinutes())/5)*5);if(de>ate)return toast(am?'O horário final precisa ser depois do inicial.':'Esse horário já passou. Mude o horário final ou prepare para amanhã.');
+$('q-ok').onclick=()=>{if(!okdb())return;const n=new Date,am=+$('q-dia').value,zone={timeZone:'America/Sao_Paulo'},data=day(n.toLocaleDateString('sv-SE',zone),am)
+ const agora=mi(n.toLocaleTimeString('pt-BR',{...zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
+ if(+$('q-n').value===39&&$('q-de').value==='09:00'&&$('q-ate').value==='22:00'){
+  const {plano,livres}=planejarWA([...prods],all('fila'),all('envios'),data,am?-1:agora,LOJA)
+  if(!plano.length)return toast(livres?'Sem novas ofertas válidas para os horários livres.':'Sem horários livres nessa data.')
+  const itens={}
+  for(const {id,p,min} of plano)itens[hash(data+id+min)]={pid:id,produto:p.nome,data,hora:hm(min),st:'fila',txt:texto(p,p.whatsapp)}
+  return patch('fila',data,itens).then(()=>toast(plano.length+' oferta(s) preparada(s).'),fail)
+ }
+ let de=mi($('q-de').value||'09:00'),ate=mi($('q-ate').value||'22:00');if(!am)de=Math.max(de,Math.ceil(agora/5)*5);if(de>ate)return toast(am?'O horário final precisa ser depois do inicial.':'Esse horário já passou. Mude o horário final ou prepare para amanhã.');
  const F=all('fila'),na=new Set(F.filter(x=>x.data==data&&x.st!='fora').map(x=>x.pid)),ult=new Map;for(const x of F)if(x.st!='fora'&&(ult.get(x.pid)||'')<x.data)ult.set(x.pid,x.data);
- const q=Math.max(1,Math.min(20,Math.round(+$('q-n').value)||5)),L=[...prods].filter(([id,p])=>/^https:\/\//.test(p.whatsapp||'')&&!na.has(id)).sort((x,y)=>(ult.get(x[0])||'').localeCompare(ult.get(y[0])||'')).slice(0,q);
+ const q=Math.max(1,Math.min(39,Math.round(+$('q-n').value)||39)),L=[...prods].filter(([id,p])=>/^https:\/\//.test(p.whatsapp||'')&&!na.has(id)).sort((x,y)=>(ult.get(x[0])||'').localeCompare(ult.get(y[0])||'')).slice(0,q);
  if(!L.length)return toast(na.size?'Todos os produtos com link já estão na fila desse dia.':'Nenhum produto tem link para o WhatsApp ainda.');
  const it={};L.forEach(([pid,p],i)=>{const m=L.length>1?de+(ate-de)*i/(L.length-1):de;it[hash(data+pid+Math.random())]={pid,produto:p.nome,data,hora:hm(Math.floor(m/5)*5<de?de:Math.floor(m/5)*5),st:'fila',txt:texto(p,p.whatsapp)}});
  patch('fila',data,it).then(()=>toast(L.length<q?`Preparei ${L.length}. Cadastre mais produtos para chegar a ${q}.`:`Ofertas preparadas: ${L.length}.`),fail)};
@@ -459,9 +485,20 @@ const hot=window.claude?.hot,flds=['v-','p-','o-txt'];
 hot?.snapshot?.(()=>({c:sujo?[...document.querySelectorAll('#f-cfg [id]')].filter(e=>'value'in e&&e.type!='file'&&e.type!='button').map(e=>[e.id,e.value]):null,k:['ven','pro'].find(k=>$('d-'+k).open)||'',edit,f:[...document.querySelectorAll('#d-ven [id],#d-pro [id],#o-txt,#s-q,#s-nome,#s-url,#k-nome,#k-leg')].filter(e=>'value'in e&&e.id).map(e=>[e.id,e.value])}));
 const start=d=>{if(d?.f){if(d.k)$('d-'+d.k).showModal();edit=d.edit||null;for(const[i,v]of d.f)if($(i)&&(d.k||/^(o-|s-|k-)/.test(i)))$(i).value=v;busca()}if(d?.c){sujo=true;for(const[i,v]of d.c)if($(i))$(i).value=v}};
 // início do planejador local
+function prioridadeOferta(p){
+ const tech=/\b(fones?|headset|earbuds?|mouse|teclado|monitor|smartwatch|smartphone|celular|tablet|notebook|ssd|hdmi|usb|bluetooth|carregador|powerbank|c[aâ]mera|webcam|roteador|processador|placa de v[ií]deo|mem[oó]ria ram|gabinete gamer|console|controle gamer|caixa de som)\b/i.test(p.nome)
+ const taxa=Number.isFinite(p.pct)&&p.pct>0&&p.pct<=100?p.pct:0
+ return (tech?2:0)+(1-p.preco/p.antigo)*0.8+taxa/100*0.2
+}
 function planejarWA(produtos, fila, envios, data, minuto, lojas) {
   const usados = new Set(), nomes = new Set(), links = new Set(), ocupados = []
   const chave = s => String(s || '').trim().toLowerCase()
+  const recente=d=>d<data && Date.parse(data)-Date.parse(d)<14*86400000
+  for(const x of fila)if(recente(x.data)&&x.st!=='fora'){
+    usados.add(x.pid)
+    nomes.add(chave(x.produto))
+  }
+  for(const x of envios)if(recente(x.data)&&x.ok&&x.canal==='whatsapp')nomes.add(chave(x.produto))
   for (const x of fila) if (x.data === data && x.st !== 'fora') {
     usados.add(x.pid)
     nomes.add(chave(x.produto))
@@ -495,7 +532,7 @@ function planejarWA(produtos, fila, envios, data, minuto, lojas) {
     } catch {rejeitar('Revisar link ou loja');continue}
     ofertas.push({id,p,desconto:1-p.preco/p.antigo})
   }
-  ofertas.sort((a,b)=>b.desconto-a.desconto)
+  ofertas.sort((a,b)=>prioridadeOferta(b.p)-prioridadeOferta(a.p))
   while(ofertas.length) {
     const i=ofertas.findIndex(x=>x.p.prog!==plano.at(-1)?.p.prog)
     const [item]=ofertas.splice(Math.max(i,0),1)

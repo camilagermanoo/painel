@@ -26,6 +26,11 @@ function elegivel(p,instante){
  return [2,3].includes(ds.length)&&new Set(ds.map(s=>s.toLowerCase())).size===ds.length&&ds.every(textoSeguro)
 }
 
+function prioridadeOferta(p){
+ const tech=/\b(fones?|headset|earbuds?|mouse|teclado|monitor|smartwatch|smartphone|celular|tablet|notebook|ssd|hdmi|usb|bluetooth|carregador|powerbank|c[aâ]mera|webcam|roteador|processador|placa de v[ií]deo|mem[oó]ria ram|gabinete gamer|console|controle gamer|caixa de som)\b/i.test(p.nome)
+ const taxa=Number.isFinite(p.pct)&&p.pct>0&&p.pct<=100?p.pct:0
+ return (tech?2:0)+(1-p.preco/p.antigo)*0.8+taxa/100*0.2
+}
 function escolher(docs,agora){
  if(docs['config/redacao']?.ativa!==true)return
  const data=dia(agora),ocupados=[],ids=new Set(),nomes=new Set(),links=new Set()
@@ -33,14 +38,15 @@ function escolher(docs,agora){
  for(const [k,v] of Object.entries(docs)){
   if(!k.startsWith('fila/')&&!k.startsWith('envios/'))continue
   for(const x of Object.values(v?.itens||{})){
-   if(!x||x.data!==data)continue
+   if(!x||!x.data||x.data>data||!(Date.parse(data)-Date.parse(x.data)<14*86400000))continue
+   if(x.data<data&&x.st==='fora')continue
    if(k.startsWith('fila/')){
     ids.add(x.pid)
     links.add(docs['produtos/'+x.pid]?.whatsapp)
-    if(x.st!=='fora')ocupados.push(minutos(x.hora))
+    if(x.data===data&&x.st!=='fora')ocupados.push(minutos(x.hora))
    }else{
     if(!x.ok||x.canal!=='whatsapp')continue
-    ocupados.push(minutos(hora(new Date(x.hora))))
+    if(x.data===data)ocupados.push(minutos(hora(new Date(x.hora))))
    }
    nomes.add(chave(x.produto))
   }
@@ -51,7 +57,7 @@ function escolher(docs,agora){
  const alvo=new Date(data+'T'+horario+':00-03:00')
  const ofertas=Object.entries(docs).filter(([k,p])=>k.startsWith('produtos/')&&
    elegivel(p,alvo)&&!ids.has(k.slice(9))&&!nomes.has(chave(p.nome))&&!links.has(p.whatsapp))
- ofertas.sort(([,a],[,b])=>a.preco/a.antigo-b.preco/b.antigo)
+ ofertas.sort(([,a],[,b])=>prioridadeOferta(b)-prioridadeOferta(a))
  if(ofertas.length)return {data,horario,pid:ofertas[0][0].slice(9),p:ofertas[0][1]}
 }
 

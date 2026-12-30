@@ -17,6 +17,12 @@ mock = ('{const subs=[],docs=' + json.dumps(docs) + ';' +
         original[original.index('let fila='):original.index('let abriu;')] +
         'window.claude={use:async()=>({doc,collection})};}')
 html = html.replace(original, mock, 1)
+# Inicializa o quadro do robô com dados locais, sem login nem chamadas externas.
+estado = original[original.index('const hora=e=>'):original.index('const comeca=')]
+quadro = original[original.index("const d=document.createElement('div');d.id='robo'"):original.index("const s=document.createElement('button');s.type='button';s.textContent='Sair")]
+inicio = '// Botão "Buscar ofertas agora"'
+html = html.replace(inicio, "{const subs=[],est={};" + estado + quadro +
+                    "window.atualizar=estado;}" + inicio)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
     p = browser.new_page()
@@ -108,6 +114,29 @@ with sync_playwright() as pw:
     p.evaluate("async()=> (await window.claude.use('db')).doc('produtos/0').update({pct:12})")
     p.click('#f-pro .pri')
     assert 'outra sessão' in p.inner_text('#p-erro')
+    p.click('#f-pro [data-close]')
+    p.evaluate('''async()=>{
+        const db=await window.claude.use('db')
+        await db.doc('config/geral').set({n:10,ate:'21:00',de:'09:00',meta:100})
+        await db.doc('config/botao').set({t:'teste-local'})
+    }''')
+    p.evaluate("location.hash='whatsapp'")
+    p.click('#agenda-aplicar')
+    assert p.is_hidden('#agenda-aplicar')
+    assert p.input_value('#c-n') == '39' and p.input_value('#q-ate') == '22:00'
+    assert p.input_value('#c-meta') == '100'
+    requests = []
+    def dispatch(route):
+        requests.append((route.request.method, route.request.post_data_json))
+        route.fulfill(status=204)
+    p.route('**/repos/teste/painel-afiliados/actions/workflows/robo.yml/dispatches', dispatch)
+    p.click('#bo-b')
+    p.wait_for_function("document.querySelector('#bo-m').textContent.includes('Robô chamado')")
+    assert requests == [('POST', {'ref':'main'})]
+    p.evaluate('window.atualizar()')
+    assert p.is_disabled('#bo-b')
+    p.evaluate("document.querySelector('#r-of').textContent='Novo resultado'")
+    assert p.is_enabled('#bo-b')
     assert not errors
     print('Produtos OK')
     browser.close()
