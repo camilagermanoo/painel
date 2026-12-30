@@ -48,3 +48,11 @@ Use Node.js 22 ou superior no computador. Guarde as variáveis no ambiente priva
 4. No painel, abra WhatsApp e Envios ao grupo. Confira o destino e só então ative. A autorização vale para os próximos horários monitorados. Pause antes de trocar o grupo. Para interromper localmente use Ctrl+C. Uma requisição já transmitida não pode ser cancelada pelo painel.
 
 O programa reserva o horário no painel criptografado antes do POST. Só aceita uma oferta monitorada da IA por horário, com preço conferido há menos de cinco minutos. Respeite as regras da Meta e o consentimento dos participantes para promoções. O recibo indica aceite da API, sem confirmar entrega. Se a tentativa ficar sem recibo, confira o grupo e o histórico manualmente. Não há reenvio automático. Os testes em `node automacao/envios.test.cjs` simulam a API.
+
+## Produtos e Agentes
+
+Buscar ofertas agora usa a mesma ação do WhatsApp. Revisar com IA usa a IA local quando disponível e autorizada, ou as regras do painel. Copiar a prévia não modifica o cadastro e não envia mensagens.
+
+Em Produtos, Conferir preço solicita uma consulta avulsa da Shopee com os IDs do produto e da loja. O serviço de fila atualizado processa uma solicitação por minuto. Se quiser executar apenas as consultas de Produtos, use `node automacao/fila.cjs --somente-precos` em vez da instância completa, com PAINEL_CHAVE_BASE64, PAINEL_GITHUB_TOKEN, SHOPEE_APP_ID e SHOPEE_SECRET no ambiente privado. Esse modo não exige OpenAI. A consulta expira após dez minutos sem resposta e uma conferência positiva vale por cinco minutos. Não altera preço, oferta ou agendamento. O preço antigo é o do cadastro.
+
+Agentes mostra os resultados disponíveis no painel e as 12 atividades mais recentes entre os registros disponíveis. Não é um histórico completo nem um teste de conectividade. Um pedido registrado ou uma autorização não confirmam que o serviço esteja rodando.

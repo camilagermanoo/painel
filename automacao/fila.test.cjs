@@ -166,3 +166,15 @@ test('substitui apenas com reserva conferida no mesmo horário e preserva histó
  assert.equal(ativas[0].hora,'09:00')
  assert.ok(ativas[0].txt.endsWith(link))
 })
+test('conferência avulsa não grava fila e rejeita cadastro alterado',async()=>{
+ const {conferirProduto,assinaturaPreco}=require('./fila.cjs'),f=criar()
+ const p=f.docs['produtos/123']
+ const pedido=f.docs['config/preco-abc']={pid:'123',estado:'solicitada',assinatura:assinaturaPreco(p),em:+t}
+ f.consulta=async()=> 'conferida'
+ assert.equal(await conferirProduto(f),'conferida')
+ assert.equal(pedido.estado,'conferida')
+ assert.equal(f.docs['fila/2026-01-02'],undefined)
+ pedido.estado='solicitada'
+ p.preco+=1
+ assert.equal(await conferirProduto(f),'cadastro alterado')
+})

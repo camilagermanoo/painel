@@ -177,14 +177,36 @@ function ordemValida(ordem,ds){
  return Array.isArray(ordem)&&[2,3].includes(ordem.length)&&new Set(ordem).size===ordem.length&&
   ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length)
 }
-module.exports={monitorar,ciclo,escolher,repositorio}
+function assinaturaPreco(p){
+ return JSON.stringify([p.nome,p.prog,p.preco,p.antigo,p.shopId,p.itemId,p.varia,p.cupom])
+}
+async function conferirProduto({ler,salvar,consulta=consultar,relogio=()=>new Date()}){
+ const base=await ler(),docs=base.dados.docs
+ const pedido=Object.entries(docs).filter(([k,v])=>k.startsWith('config/preco-')&&v?.estado==='solicitada').sort((a,b)=>a[1].em-b[1].em)[0]?.[1]
+ if(!pedido)return
+ const p=docs['produtos/'+pedido.pid]
+ let estado='cadastro alterado'
+ if(p?.prog==='shopee'&&pedido.assinatura===assinaturaPreco(p)){
+  if(+relogio()-pedido.em>600000)estado='expirada'
+  else try{estado=await consulta(p,pedido.pid)}catch{estado='pendente'}
+ }
+ pedido.estado=estado
+ pedido.em=+relogio()
+ await salvar(base)
+ return estado
+}
+module.exports={conferirProduto,assinaturaPreco,monitorar,ciclo,escolher,repositorio}
 if(require.main===module){
  ;(async()=>{
-  if(!['PAINEL_CHAVE_BASE64','PAINEL_GITHUB_TOKEN','OPENAI_API_KEY'].every(k=>process.env[k]))throw Error()
+  const soPrecos=process.argv.includes('--somente-precos')
+  const requisitos=soPrecos?['SHOPEE_APP_ID','SHOPEE_SECRET']:['OPENAI_API_KEY']
+  if(!['PAINEL_CHAVE_BASE64','PAINEL_GITHUB_TOKEN',...requisitos].every(k=>process.env[k]))throw Error()
   const repo=await repositorio(process.env)
   let proxima=0
   for(;;){
    try{
+    try{await conferirProduto(repo)}catch{console.error('Consulta de preço pendente.')}
+    if(soPrecos){await esperar(60000);continue}
     console.log(await monitorar(repo))
     if(Date.now()>=proxima){
      proxima=Date.now()+300000
