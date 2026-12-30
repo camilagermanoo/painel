@@ -6,6 +6,7 @@ function caracteristicas(nome, salvas=''){
  const vazio={titulo:original,itens:[],fonte:'incompleto'}
  if(!original||original.length>250||/\b(sem (?!fio\b)|sem suporte|exceto|n[aã]o|falso|apenas capa|compat[ií]vel|adaptador para|capa para|sem cancelamento|sem bateria|sem bluetooth|sem gps|sem carregador|opcional|vendid[oa] separadamente)\b|[?#@]|https?:|R\$|comiss[ãaõo]/iu.test(original))return vazio
  const regras=[
+  /\b(?:microfone removível|lente dupla|visão noturna|infravermelho|carregamento rápido|carga rápida|teclas mecânicas|redução de ruído|USB tipo C|tipo C|Lightning|WiFi|[34] em 1|\d+ modos esportivos|\d+\s*MP)\b/i,
   /cancelamento (?:ativo |passivo )?de ru[ií]do(?:s)?(?: ANC)?/i,
   /(?:bateria|autonomia) (?:de )?(?:at[eé] )?\d{1,5}(?:[.,]\d+)?\s*(?:horas?|h|mAh)\b/i,
   /(?:resist[eê]ncia (?:a|à) (?:água|agua)(?: de)? )?\d+\s*ATM\b/i,
@@ -87,6 +88,11 @@ function descricao(nome,itens){
  else if(/^câmera externa/i.test(tipo))chamada='Quer ficar de olho na entrada de casa?'
  else if(/^mini caixa de som.*karaok/i.test(tipo))chamada='Quem vai puxar a primeira música do karaokê?'
  else if(/^ssd\b/i.test(tipo))chamada='Faltou espaço pra instalar o próximo jogo?'
+ if(!ficha)return ''
+ if(/^smartwatch/i.test(tipo)&&/AMOLED/i.test(dados))chamada='Gosta de acompanhar o treino com uma olhada no pulso?'
+ if(/^teclado/i.test(tipo)&&/ABNT2/i.test(dados))chamada='Pra quem faz questão do Ç na hora de digitar.'
+ if(/^mouse/i.test(tipo)&&/botões programáveis/i.test(dados))chamada='Que tal deixar os atalhos que você mais usa no mouse?'
+ if(/^monitor/i.test(tipo)&&/\b(?:1[4-9]\d|2\d\d)\s*Hz/i.test(dados))chamada='Pra acompanhar as partidas com movimentos mais fluidos.'
  const frase=[chamada,ficha].filter(Boolean).join(' ')
  return frase.length<=150?frase:ficha
 }
@@ -98,5 +104,23 @@ function montarOferta(p,titulo,desc,link,aviso,moeda,whatsapp=true){
  const compra=[valores,p.cupom?'Cupom: '+limparOferta(p.cupom):''].filter(Boolean).join('\n')
  return ['⚡ '+destaque(limparOferta(titulo)),limparOferta(desc),compra,'Confira a oferta:\n'+link,limparOferta(aviso)].filter(Boolean).join('\n\n')
 }
+function revisarOferta(p,desc,aviso,original){
+ if(!p?.nome||!p.nome.trim())return 'Produto ausente no cadastro.'
+ if(![p.preco,p.antigo].every(v=>Number.isFinite(v)&&v>0&&Math.round(v*100)/100===v)||p.antigo<=p.preco||p.cupom||p.varia)
+  return 'Confira os preços, o cupom e a variação antes de gerar a oferta.'
+ if(p.prog==='shopee'&&!/^https:\/\/(?:s\.shopee\.com\.br|(?:www\.)?shopee\.com\.br|shope\.ee)\/[^\s\\?#]+[^\s\\]*$/i.test(p.whatsapp))
+  return 'Confira o link da Shopee no cadastro.'
+ if(!desc||desc.trim().length<3||desc.length>150)return 'Informe uma característica confirmada em até 150 caracteres.'
+ const privados=/#|comiss[ãaõo]|afiliad|\bpubli(?:cidade)?\b|[\uFFFD\u200b-\u200f\u202a-\u202e]/iu
+ if(privados.test([p.nome,desc,aviso].join(' '))||/https?:|www\.|R\$|[\r\n]/i.test([p.nome,desc,aviso].join(' ')))
+  return 'Revise nome, descrição e aviso. Remova preços extras, links, hashtags ou informações privadas.'
+ if(original!==undefined){
+  const links=String(original).match(/https?:\/\/\S+/gi)||[]
+  if(links.length!==1||links[0]!==p.whatsapp)return 'O link salvo difere do cadastro ou há mais de um link.'
+  const valores=Array.from(String(original).matchAll(/R\$\s*([\d.]+,\d{2})/gi),m=>Number(m[1].replace(/\./g,'').replace(',','.')))
+  if(valores[0]!==p.antigo||valores[1]!==p.preco||valores.length>3||(valores.length===3&&Math.round(valores[2]*100)!==Math.round(p.antigo*100)-Math.round(p.preco*100)))return 'Os preços da fila não conferem com o cadastro.'
+ }
+ return ''
+}
 // Fim das características
-module.exports={caracteristicas,fraseCurta,descricao,montarOferta}
+module.exports={caracteristicas,fraseCurta,descricao,montarOferta,revisarOferta}

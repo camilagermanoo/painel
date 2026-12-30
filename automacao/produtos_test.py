@@ -137,6 +137,32 @@ with sync_playwright() as pw:
     assert p.is_disabled('#bo-b')
     p.evaluate("document.querySelector('#r-of').textContent='Novo resultado'")
     assert p.is_enabled('#bo-b')
+    p.evaluate('''async()=>{
+        const db=await window.claude.use('db')
+        await db.doc('config/redacao').set({ativa:true})
+        const data=new Date(Date.now()+86400000).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})
+        window.refFila=db.doc('fila/'+data)
+        await db.doc('produtos/0').update({destaques:'Visão noturna;lente dupla'})
+        await refFila.set({itens:{teste:{pid:'0',data,hora:'10:20',produto:'Câmera 00',st:'fila',
+            txt:'Original De R$ 100,00 por R$ 49,90 https://s.shopee.com.br/0'}}})
+    }''')
+    p.click('#wa-q')
+    p.click('#wa-rows button')
+    assert 'Visão noturna' in p.inner_text('#wa-preview')
+    assert 'Original' in p.text_content('#wa-original')
+    p.fill('#wa-desc','Comissão 12%')
+    assert p.is_disabled('#wa-aplicar')
+    p.fill('#wa-desc','Visão noturna e lente dupla.')
+    p.click('#wa-aplicar')
+    item = p.evaluate('async()=> (await refFila.get()).data().itens.teste')
+    assert item['hora']=='10:20' and 'Visão noturna' in item['txt']
+    assert item['txt'].endswith('https://s.shopee.com.br/0')
+    p.click('#wa-rows button')
+    p.fill('#wa-desc','Lente dupla e visão noturna.')
+    p.evaluate("async()=>refFila.update({itens:{teste:{txt:'Alterado em outra sessão'}}})")
+    p.click('#wa-aplicar')
+    assert 'Reabra' in p.inner_text('#wa-notice')
+    assert p.evaluate('async()=> (await refFila.get()).data().itens.teste.txt')=='Alterado em outra sessão'
     assert not errors
     print('Produtos OK')
     browser.close()

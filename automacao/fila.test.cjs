@@ -102,3 +102,14 @@ test('mensagem legível no WhatsApp, sem corromper o link nem inventar benefíci
  assert.match(descricao('Mouse sem fio',['sem fio']),/sem cabo/)
  assert.doesNotMatch(montarOferta({...p,varia:true},'Mouse','',link,'',String),/Economize/)
 })
+test('revisão compara cadastro, link, preços, economia e aviso privado',async()=>{
+ const {revisarOferta}=require('./destaques.cjs')
+ const p=produto(),desc='USB e sensor óptico.',txt='De R$ 100,00 por R$ 79,90 '+p.whatsapp
+ assert.equal(revisarOferta(p,desc,'',txt),'')
+ for(const erro of [txt.replace('79,90','69,90'),txt+' R$ 70,00',txt+'a',txt+' '+p.whatsapp])
+  assert.ok(revisarOferta(p,desc,'',erro))
+ const f=criar()
+ f.docs['config/geral']={aviso:'Comissão de 8%'}
+ assert.equal(await ciclo(f),'recusada')
+ assert.ok(!f.docs['fila/2026-01-02'])
+})
