@@ -18,7 +18,18 @@ const puxa=async()=>{const n=vezes,a=(await ch('/contents/')).find(x=>x.name=='d
 const grava=async fn=>{for(let i=0;;i++){const d=copia(docs);fn(d);const r=JSON.stringify({message:'Atualiza dados.json',content:b64(new TextEncoder().encode(JSON.stringify(await fecha(dk,{docs:d,est})))),sha});
  try{const x=await ch('/contents/dados.json',{method:'PUT',body:r});vezes++;docs=d;sha=x.content.sha;avisa();return}catch(e){if(![409,422].includes(e.st)||i>=5)throw e;await new Promise(r=>setTimeout(r,300+Math.random()*700*(i+1)));sha='';await puxa()}}};
 let fila=Promise.resolve();const muda=fn=>{const p=fila.then(()=>grava(fn));fila=p.catch(()=>{});return p};
-const doc=path=>({get:async()=>{const tem=path in docs,v=copia(docs[path]);return{exists:tem,data:()=>v}},set:data=>muda(d=>{d[path]=copia(data)}),update:data=>muda(d=>{d[path]=junta(d[path]||{},copia(data))}),delete:()=>muda(d=>{delete d[path]})});
+// Revalida o produto e a fila a cada tentativa de escrita, inclusive após conflito no GitHub.
+const doc=path=>({
+ salvarProduto:(antes,novo)=>muda(d=>{
+  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})
+  if(JSON.stringify(d[path])!==JSON.stringify(antes))throw {code:'alterado'}
+  const pid=path.slice('produtos/'.length)
+  const mudaOferta=!novo||['nome','prog','preco','antigo','cupom','whatsapp','destaques','varia'].some(k=>(antes?.[k]||'')!==(novo[k]||''))
+  if(antes&&mudaOferta&&Object.entries(d).some(([k,v])=>k.startsWith('fila/')&&Object.values(v?.itens||{}).some(x=>x?.pid===pid&&x.st==='fila'&&x.data>=hoje)))throw {code:'agendado'}
+  if(novo)d[path]={...antes,...copia(novo)}
+  else delete d[path]
+ }),
+ get:async()=>{const tem=path in docs,v=copia(docs[path]);return{exists:tem,data:()=>v}},set:data=>muda(d=>{d[path]=copia(data)}),update:data=>muda(d=>{d[path]=junta(d[path]||{},copia(data))}),delete:()=>muda(d=>{delete d[path]})});
 const collection=c=>({doc:id=>doc(c+'/'+(id||crypto.randomUUID())),onSnapshot(f){const s=()=>f({docs:Object.keys(docs).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>copia(docs[k])})),metadata:{fromCache:false}});subs.push(s);s()}});
 let abriu;const dentro=new Promise(r=>abriu=r);
 window.claude={use:async n=>{await dentro;return n=='db'?{doc,collection}:null}};
@@ -86,6 +97,12 @@ th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);overflow-wrap
 .pd{border-bottom:1px solid var(--line)}.pd summary{display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 4px;cursor:pointer;list-style:none}.pd summary::-webkit-details-marker{display:none}.pd summary span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pd summary b{font-weight:600;white-space:nowrap}.pd summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.pd[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}.pd[open] summary span{white-space:normal;overflow-wrap:anywhere;font-weight:600}.pd>div{padding:0 4px 18px}.pd p{margin:0 0 12px}
 .mute{color:var(--mute);font-size:14px}.empty{background:var(--soft);padding:28px;border-radius:10px;margin:18px 0}.empty p{max-width:60ch}
 #msg{background:var(--soft);padding:12px max(5vw,16px)}
+.pd .excluir,#p-erro{color:#ac2735}
+@media(max-width:560px){
+ .pd summary{gap:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+ .pd summary span{white-space:normal;overflow-wrap:anywhere}
+ .pd .row button[data-cl]{flex:1 1 100%}
+}
 dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(640px,calc(100vw - 24px));padding:22px;max-height:92vh;overflow:auto}
 dialog::backdrop{background:#0b1726aa}
 .f{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}.f label{font-size:14px;font-weight:500}.f .w{grid-column:1/-1}
@@ -112,7 +129,7 @@ dialog::backdrop{background:#0b1726aa}
 <p class="mute">Comissões de vendas pendentes, aprovadas e pagas. As canceladas ficam fora.</p></div></div>
 </section>
 <section id="s-resultados" class="band" hidden><div class="in"><h2>Comissão por mês</h2><div id="g-mes" style="max-width:680px;margin-bottom:36px"></div><div class="row sp"><h2>Vendas</h2><div class="row"><input id="q" type="search" placeholder="Buscar produto ou pedido" aria-label="Buscar venda"><select id="fst" aria-label="Situação"></select></div></div><div id="t-ven"></div></div></section>
-<section id="s-produtos" class="band" hidden><div class="in"><div class="row sp"><input id="p-q" type="search" placeholder="Buscar produto" aria-label="Buscar produto" style="flex:1 1 200px;max-width:380px"><button class="pri" data-open="pro">Novo produto</button></div><div id="t-pro"></div></div></section>
+<section id="s-produtos" class="band" hidden><div class="in"><div class="row sp"><input id="p-q" type="search" placeholder="Buscar produto ou loja" aria-label="Buscar produto ou loja" style="flex:1 1 200px;max-width:380px"><button class="pri" data-open="pro">Novo produto</button></div><div id="t-pro"></div></div></section>
 <section id="s-whatsapp" class="band" hidden><div class="in"><style>
 #wa-top{display:flex;align-items:center;gap:12px;margin:10px 0 22px}
 #wa-top select{width:auto;margin-left:auto}
@@ -162,7 +179,7 @@ dialog::backdrop{background:#0b1726aa}
 <label class="w">Autorizar IA até (Brasília, só Shopee)<input id="p-ia" type="datetime-local"><small>Deixe em branco para manter manual. Confira o link de afiliado, os preços e a validade. Se o título já tiver dois destaques, deixe o campo abaixo vazio. Para informar outros, separe-os com ponto e vírgula.</small></label>
 <label class="w">Características para WhatsApp<input id="p-det" maxlength="150" placeholder="Ex. Bluetooth e sensor de 1600 DPI"></label><label>Preço (R$)<input id="p-preco" inputmode="decimal"></label><label>Comissão (%)<input id="p-pct" inputmode="decimal"></label><label>Preço antigo (R$, opcional)<input id="p-antigo" inputmode="decimal"></label><label>Cupom (opcional)<input id="p-cupom"></label>
 <label class="w">Link para o Instagram<input id="p-instagram" type="url" placeholder="https://"></label><label class="w">Link para o TikTok<input id="p-tiktok" type="url" placeholder="https://"></label><label class="w">Link para o WhatsApp<input id="p-whatsapp" type="url" placeholder="https://"></label></div>
-<div class="row"><button class="pri">Salvar produto</button><button type="button" data-close>Cancelar</button></div></form></dialog>
+<p id="p-erro" role="alert" hidden></p><div class="row"><button class="pri">Salvar produto</button><button type="button" data-close>Cancelar</button></div></form></dialog>
 <dialog id="d-imp" aria-labelledby="h-imp"><h2 id="h-imp">Importar relatório</h2><p class="mute">Aceita CSV. Se o arquivo for Excel, abra e salve como CSV. Importar o mesmo relatório de novo atualiza as vendas, sem duplicar.</p>
 <div class="f"><label>Programa<select id="i-prog"></select></label><label>Canal, se o relatório não disser<select id="i-canal"></select></label><label>Arquivo CSV<input id="i-file" type="file" accept=".csv,.txt,.tsv"></label><label>Cotação (deixe 1 se estiver em reais)<input id="i-cot" inputmode="decimal" value="1"></label></div>
 <div id="i-map"></div><div class="row"><button id="i-go" class="pri" disabled>Importar</button><button type="button" data-close>Fechar</button></div></dialog>
@@ -180,7 +197,7 @@ const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const k=c.codePoi
 const dec=(v,pad=',')=>{const s=[...v.map(x=>String(x))];for(const x of s){const m=x.replace(/[^\d.,]/g,'');const l=Math.max(m.lastIndexOf('.'),m.lastIndexOf(','));if(l<0)continue;const o=m[l]=='.'?',':'.';if(m.includes(o)||m.length-l-1!=3&&m.split(m[l]).length==2||/^0[.,]/.test(m))return m[l]}return pad};
 const num=(x,d)=>{x=String(x??'');d=d||dec([x]);const n=parseFloat(x.replace(/[^\d.,-]/g,'').split(d=='.'?',':'.').join('').replace(d,'.'));return isFinite(n)?n:0};
 const inp=n=>n?String(n).replace('.',','):'';
-const tudo=()=>['vendas','envios','fila','produtos','ideias','config','posts'].every(c=>ready[c]),ideias=new Map,posts=new Map;let cfg={},sujo=false,db=null,ready={},edit=null,csv=null,lim=50,limP=10,filled='';
+const tudo=()=>['vendas','envios','fila','produtos','ideias','config','posts'].every(c=>ready[c]),ideias=new Map,posts=new Map;let cfg={},sujo=false,db=null,ready={},edit=null,csv=null,lim=50,limP=20,filled='';
 const raw={vendas:new Map,envios:new Map,fila:new Map},prods=new Map;
 $('fprog').innerHTML=opts(PROG,'Todos os programas');$('fcan').innerHTML=opts(CAN,'Todos os canais');$('fst').innerHTML=opts(ST,'Todas as situações');
 for(const i of['v-prog','p-prog','i-prog'])$(i).innerHTML=opts(PROG);for(const i of['v-canal','i-canal'])$(i).innerHTML=opts(CAN);$('v-st').innerHTML=opts(ST);
@@ -223,8 +240,12 @@ $('plot').onpointerleave=()=>{$('tip').hidden=true;draw()};
 function vendas(){const q=$('q').value.toLowerCase(),s=$('fst').value,a=all('vendas').filter(v=>(!s||v.st==s)&&(!q||(v.produto+' '+(v.pedido||'')).toLowerCase().includes(q))).sort((x,y)=>y.data<x.data?-1:y.data>x.data?1:0);
  $('t-ven').innerHTML=a.length?`<p class="mute">${a.length} vendas, ${brl(sum(a.filter(v=>v.st!='cancelada'),'com'))} em comissões não canceladas</p><table class="stack"><thead><tr><th>Data</th><th>Produto</th><th>Programa</th><th>Canal</th><th>Situação</th><th class="r">Venda</th><th class="r">Comissão</th><th></th></tr></thead><tbody>${a.slice(0,lim).map(v=>`<tr><td>${esc(br(v.data))}</td><td>${esc(v.produto)}</td><td>${esc(PROG[v.prog])}</td><td>${esc(CAN[v.canal])}</td><td>${esc(ST[v.st])}</td><td class="r">${brl(v.valor)}</td><td class="r">${brl(v.com)}</td><td><button class="txt" data-ev="${esc(v.id)}">Editar</button><button class="txt" data-dv="${esc(v.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>${a.length>lim?'<button id="mais">Mostrar mais</button>':''}`:'<p class="empty">Nenhuma venda encontrada.</p>'}
 function produtos(){const a=[...prods].sort((x,y)=>x[1].nome.localeCompare(y[1].nome)),vs=all('vendas').filter(v=>v.st!='cancelada');
- const q=$('p-q').value.trim().toLowerCase(),L=q?a.filter(([,p])=>p.nome.toLowerCase().includes(q)):a;
- $('t-pro').innerHTML=!a.length?'<p class="empty">Cadastre o primeiro produto que você divulga, com o link de afiliado de cada canal.</p>':!L.length?'<p class="empty">Nenhum produto com esse nome.</p>':`<p class="mute">${L.length} ${L.length==1?'produto':'produtos'}. Toque em um para copiar o link ou editar.</p>`+L.slice(0,limP).map(([id,p])=>{const n=vs.filter(v=>v.produto==p.nome).length,com=CH.filter(c=>ok(p[c]));return `<details class="pd" data-pd="${esc(id)}" ${abertos.has(id)?'open':''}><summary><span>${esc(p.nome)}<small class="wa-g">${comissao(p)}</small></span><b>${p.preco?brl(p.preco):'Sem preço'}</b></summary><div><p class="mute">${esc(PROG[p.prog])}, ${n?n+(n==1?' venda':' vendas'):'nenhuma venda ainda'}</p><div class="row">${com.map(c=>`<button data-cl="${c}" data-id="${esc(id)}">Copiar link do ${esc(CAN[c])}</button>`).join('')}<button class="txt" data-ep="${esc(id)}">${com.length?'Editar':'Adicionar link'}</button><button class="txt" data-dp="${esc(id)}">Excluir</button></div></div></details>`}).join('')+(L.length>limP?'<button id="mais-p" style="margin-top:18px">Mostrar mais</button>':'');
+ const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+ const termos=normal($('p-q').value).split(/\s+/)
+ const L=a.filter(([,p])=>{const texto=normal(p.nome+' '+(PROG[p.prog]||''));return termos.every(t=>texto.includes(t))})
+ const vendasPorProduto=new Map
+ for(const v of vs){const k=JSON.stringify([v.prog,v.produto]);vendasPorProduto.set(k,(vendasPorProduto.get(k)||0)+1)}
+ $('t-pro').innerHTML=!a.length?'<p class="empty">Cadastre o primeiro produto que você divulga, com o link de afiliado de cada canal.</p>':!L.length?'<p class="empty">Nenhum produto ou loja encontrado.</p>':`<p class="mute">${L.length>limP?'Exibindo '+limP+' de ':''}${L.length} ${L.length==1?'produto':'produtos'}. Toque em um para copiar o link ou editar.</p>`+L.slice(0,limP).map(([id,p])=>{const n=vendasPorProduto.get(JSON.stringify([p.prog,p.nome]))||0,com=CH.filter(c=>linkProduto(p[c],p.prog));return `<details name="produto" class="pd" data-pd="${esc(id)}" ${aberto===id?'open':''}><summary><span>${esc(p.nome)}<small class="wa-g">${comissao(p)}</small></span><b>${p.preco?brl(p.preco):'Sem preço'}</b></summary><div><p class="mute">${esc(PROG[p.prog])}${p.antigo>p.preco&&p.preco>0?' · De '+brl(p.antigo)+' por '+brl(p.preco):''} · ${n?n+(n==1?' venda':' vendas'):'nenhuma venda ainda'}</p><div class="row">${com.map(c=>`<button data-cl="${c}" data-id="${esc(id)}">Copiar link do ${esc(CAN[c])}</button>`).join('')}<button class="txt" data-ep="${esc(id)}">${com.length?'Editar':'Adicionar link'}</button><button class="txt excluir" data-dp="${esc(id)}">Excluir</button></div></div></details>`}).join('')+(L.length>limP?'<button id="mais-p" style="margin-top:18px">Mostrar mais</button>':'');
  $('lp').innerHTML=a.map(([,p])=>`<option value="${esc(p.nome)}">`).join('');
  const k=$('o-pro').value;$('o-pro').innerHTML='<option value="">Escolha um produto</option>'+a.map(([id,p])=>`<option value="${esc(id)}">${esc(p.nome)}</option>`).join('');$('o-pro').value=prods.has(k)?k:''}
 function bot(){const a=all('envios').sort((x,y)=>y.hora-x.hora),h=ymd(new Date),w=day(h,-6),l=a.find(x=>x.ok);
@@ -235,7 +256,15 @@ const render=()=>{visao();vendas();produtos();bot();fila_();extras();waDraw()};
 const TIT={"visao":"Visão geral","whatsapp":"WhatsApp","produtos":"Produtos","pesquisa":"Pesquisa","conteudo":"Conteúdo","vitrine":"Vitrine","resultados":"Resultados","configuracao":"Configuração"},ALIAS={vendas:'resultados',bot:'whatsapp',links:'produtos'};
 function route(){let h=location.hash.slice(1);h=ALIAS[h]||h;if(!(h in TIT))h='visao';for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!='s-'+h;for(const a of document.querySelectorAll('nav a'))a.hash=='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');$('tit').textContent=TIT[h];const n=document.querySelector('nav'),c=n.querySelector('[aria-current]');if(n.scrollWidth>n.clientWidth)n.scrollLeft=c.offsetLeft-n.offsetLeft-40;draw()}
 const LOGO=$('logo').src,PS={ideia:'Ideia',pronto:'Pronto para postar',publicado:'Publicado'};
-const abertos=new Set;$('p-q').addEventListener('input',()=>{limP=10;produtos()});document.addEventListener('toggle',e=>{const id=e.target.dataset?.pd;if(id)abertos[e.target.open?'add':'delete'](id)},true);document.addEventListener('click',e=>{if(e.target.id=='mais-p'){limP+=10;produtos()}});
+let aberto=''
+function linkProduto(valor,prog){
+ if(!ok(valor)||/[\s\\]/.test(valor))return false
+ try{
+  const u=new URL(valor),loja=LOJA.find(([,re])=>re.test(u.hostname))
+  return !u.username&&!u.password&&u.hostname.includes('.')&&(!loja||loja[0]===prog)
+ }catch{return false}
+}
+$('p-q').addEventListener('input',()=>{limP=20;aberto='';produtos()});document.addEventListener('toggle',e=>{const id=e.target.dataset?.pd;if(id&&e.target.isConnected)aberto=document.querySelector('.pd[open]')?.dataset.pd||''},true);document.addEventListener('click',e=>{if(e.target.id=='mais-p'){limP+=20;produtos()}});
 const CH=['instagram','tiktok','whatsapp'],ok=u=>/^https:\/\//.test(u||''),ord=()=>[...prods].sort((x,y)=>x[1].nome.localeCompare(y[1].nome));
 $('s-prog').innerHTML=opts(PROG);$('vt-can').innerHTML=opts({instagram:'Instagram',tiktok:'TikTok',whatsapp:'WhatsApp'});
 const vitr=()=>ord().filter(([,p])=>p.vit).map(([,p])=>({...p,l:ok(p[$('vt-can').value])?p[$('vt-can').value]:''}));
@@ -253,7 +282,7 @@ function extras(){
  const W=vitr();$('t-vit').innerHTML=W.length?`<div class="cards">${W.map(p=>`<div><strong>${esc(p.nome)}</strong><p style="margin:8px 0">${p.antigo>p.preco&&p.preco?`<s class="mute">${brl(p.antigo)}</s><br>`:''}<span class="num">${p.preco?brl(p.preco):'Ver preço'}</span></p>${p.cupom?`<p style="margin:8px 0">Cupom: ${esc(p.cupom)}</p>`:''}${p.l?`<a target="_blank" rel="noopener" href="${esc(p.l)}">Ver oferta</a>`:'<span class="mute">Falta o link deste canal</span>'}</div>`).join('')}</div>`:'<p class="empty">Marque abaixo os produtos que quer destacar.</p>';
  $('t-esc').innerHTML=P.map(([id,p])=>`<label class="ck"><input type="checkbox" data-vt="${esc(id)}" ${p.vit?'checked':''}>${esc(p.nome)}</label>`).join('')||'<p class="mute">Cadastre produtos primeiro.</p>';
  $('t-ide').innerHTML=[...ideias].sort((a,b)=>(b[1].em||0)-(a[1].em||0)).map(([id,x])=>`<div class="row sp" style="border-bottom:1px solid var(--line);padding:10px 0"><span>${ok(x.url)?`<a style="color:inherit" target="_blank" rel="noopener" href="${esc(x.url)}">${esc(x.nome)}</a>`:esc(x.nome)} <span class="mute">${esc(PROG[x.prog])}</span></span><span class="row"><button data-ic="${esc(id)}">Cadastrar produto</button><button class="txt" data-ix="${esc(id)}">Remover</button></span></div>`).join('')||'<p class="mute">Nenhuma ideia guardada.</p>'}
-const copia=(s,m)=>navigator.clipboard.writeText(s).then(()=>toast(m),()=>toast('O navegador não deixou copiar.'));
+const copia=async(s,m)=>{try{await navigator.clipboard.writeText(s);toast(m)}catch{toast('O navegador não deixou copiar.')}};
 $('vt-can').onchange=extras;$('vt-cop').onclick=()=>{const a=vitr().filter(p=>p.l);a.length?copia(a.map(p=>[p.nome,p.preco?brl(p.preco):'',p.cupom?'Cupom: '+p.cupom:'',p.l].filter(Boolean).join('\n')).join('\n\n')+(cfg.aviso?'\n\n'+cfg.aviso:''),'Vitrine copiada.'):toast('Nenhum produto da vitrine tem link deste canal.')};
 document.addEventListener('change',e=>{const id=e.target.dataset?.vt;if(id){if(!okdb()){e.target.checked=!e.target.checked;return}const v=e.target.checked;write(()=>db.doc('produtos/'+id).update({vit:v})).catch(fail)}});
 document.addEventListener('click',e=>{const d=e.target.dataset||{};if(d.cl)copia(prods.get(d.id)?.[d.cl]||'','Link copiado.');
@@ -275,29 +304,69 @@ addEventListener('hashchange',route);
 for(const i of FIL)$(i).onchange=()=>{try{localStorage.setItem('filtros',JSON.stringify(Object.fromEntries(FIL.map(i=>[i,$(i).value]))))}catch{}visao()};
 $('q').oninput=$('fst').onchange=()=>{lim=50;vendas()};
 
+let produtoInicial
+function erroProduto(msg){
+ const el=$('p-erro')
+ el.textContent=msg
+ el.hidden=!msg
+ if(msg)el.scrollIntoView({block:'nearest'})
+}
+function falhaProduto(e){
+ const msg=({alterado:'Cadastro alterado em outra sessão. Reabra o produto antes de continuar.',agendado:'Retire a oferta da fila do WhatsApp antes de alterar os dados da postagem ou excluir o produto.'})[e.code]||'Não foi possível salvar. Confira a conexão e tente novamente.'
+ if($('d-pro').open)erroProduto(msg)
+ else toast(msg)
+}
 function open(k,id){edit=id||null;if(k=='ven'){const v=id&&all('vendas').find(x=>x.id==id);$('f-ven').reset();if(v){for(const f of['produto','prog','canal','data','st','pedido'])$('v-'+f).value=v[f]||'';$('v-valor').value=inp(v.valor);$('v-com').value=inp(v.com)}else{$('v-data').value=ymd(new Date);$('v-canal').value='outro'}$('h-ven').textContent=v?'Editar venda':'Nova venda'}
- if(k=='pro'){const p=id&&prods.get(id);$('f-pro').reset();if(p){for(const f of['nome','prog','instagram','tiktok','whatsapp'])$('p-'+f).value=p[f]||'';$('p-det').value=p.destaques||'';$('p-ia').value=p.iaAte?.slice(0,16)||'';$('p-preco').value=inp(p.preco);$('p-pct').value=inp(p.pct);$('p-antigo').value=inp(p.antigo);$('p-cupom').value=p.cupom||''}$('h-pro').textContent=p?'Editar produto':'Novo produto'}
+ if(k=='pro'){const p=id&&prods.get(id);produtoInicial=p;erroProduto('');$('f-pro').reset();if(p){for(const f of['nome','prog','instagram','tiktok','whatsapp'])$('p-'+f).value=p[f]||'';$('p-det').value=p.destaques||'';$('p-ia').value=Date.parse(p.iaAte)>Date.now()?new Date(Date.parse(p.iaAte)-10800000).toISOString().slice(0,16):'';$('p-preco').value=inp(p.preco);$('p-pct').value=p.pct===0?'0':inp(p.pct);$('p-antigo').value=inp(p.antigo);$('p-cupom').value=p.cupom||''}$('h-pro').textContent=p?'Editar produto':'Novo produto'}
  if(k=='imp'){csv=null;$('i-file').value='';$('i-map').innerHTML='';$('i-go').disabled=true}
  $('d-'+k).showModal()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.open)open(d.open);else if('close'in d)b.closest('dialog').close();else if(d.ev)open('ven',d.ev);else if(d.ep)open('pro',d.ep);else if(b.id=='mais'){lim+=50;vendas()}
  else if(d.dv&&okdb()){const v=all('vendas').find(x=>x.id==d.dv);if(!v)return;const{id,...x}=v,k=bucket('vendas',x,id);patch('vendas',k,{[id]:null}).then(()=>toast('Venda excluída.',()=>patch('vendas',k,{[id]:x}).catch(fail)),fail)}
- else if(d.dp&&okdb()){const p={...prods.get(d.dp)};write(()=>db.doc('produtos/'+d.dp).delete()).then(()=>toast('Produto excluído.',()=>write(()=>db.doc('produtos/'+d.dp).set(p)).catch(fail)),fail)}});
+ else if(d.dp&&okdb()){const p=prods.get(d.dp)
+  if(!p||!confirm('Excluir “'+p.nome+'” de '+PROG[p.prog]+'? O histórico de vendas será mantido.'))return
+  const ref=db.doc('produtos/'+d.dp)
+  write(()=>ref.salvarProduto(p,null)).then(()=>toast('Produto excluído.',()=>write(()=>ref.salvarProduto(undefined,p)).catch(falhaProduto)),falhaProduto)}});
 $('v-produto').onchange=()=>{const p=[...prods.values()].find(p=>p.nome==$('v-produto').value);if(!p)return;$('v-prog').value=p.prog;if(!$('v-valor').value)$('v-valor').value=inp(p.preco);if(!$('v-com').value&&p.pct)$('v-com').value=inp(Math.round(p.preco*p.pct)/100)};
 $('f-ven').onsubmit=async e=>{e.preventDefault();if(!okdb())return;const x={produto:$('v-produto').value.trim(),prog:$('v-prog').value,canal:$('v-canal').value,data:$('v-data').value,st:$('v-st').value,valor:num($('v-valor').value),com:num($('v-com').value),pedido:$('v-pedido').value.trim()};
  const id=edit||hash(Date.now()+'|'+Math.random()),old=edit&&all('vendas').find(v=>v.id==edit),k=bucket('vendas',x,id),ok=old&&bucket('vendas',old,id);
  try{await patch('vendas',k,{[id]:x});if(ok&&ok!=k)await patch('vendas',ok,{[id]:null});$('d-ven').close();toast('Venda salva.')}catch(e){fail(e)}};
-$('f-pro').onsubmit=async e=>{e.preventDefault();if(!okdb())return;const x={nome:$('p-nome').value.trim(),destaques:$('p-det').value.trim(),prog:$('p-prog').value,preco:num($('p-preco').value),pct:$('p-pct').value.trim()?num($('p-pct').value):null,antigo:num($('p-antigo').value),cupom:$('p-cupom').value.trim(),varia:!!(edit&&prods.get(edit)?.varia&&prods.get(edit).preco==num($('p-preco').value)),vit:!!(edit&&prods.get(edit)?.vit),conf:ymd(new Date)};for(const c of['instagram','tiktok','whatsapp'])x[c]=$('p-'+c).value.trim();
+$('f-pro').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('.pri')
+ if(btn.disabled)return
+ if(!okdb())return erroProduto('Aguarde o carregamento dos dados.')
+ erroProduto('')
+ for(const k of ['preco','antigo','pct']){
+  const valor=$('p-'+k).value.trim()
+  if(!valor)continue
+  const formato=k==='pct'?/^\d+(?:[.,]\d{1,2})?$/:/^(?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?)$/
+  if(!formato.test(valor)||!Number.isSafeInteger(Math.round(num(valor)*100))||(k==='pct'?num(valor)>100:num(valor)<=0))
+   return erroProduto(k==='pct'?'Informe uma comissão de 0 a 100%, com até duas casas decimais.':'Informe preços positivos, como 1.299,90, ou deixe em branco.')
+ }
+ const x={nome:$('p-nome').value.trim(),destaques:$('p-det').value.trim(),prog:$('p-prog').value,preco:num($('p-preco').value),pct:$('p-pct').value.trim()?num($('p-pct').value):null,antigo:num($('p-antigo').value),cupom:$('p-cupom').value.trim(),varia:!!(edit&&prods.get(edit)?.varia&&prods.get(edit).preco==num($('p-preco').value)),vit:!!(edit&&prods.get(edit)?.vit),conf:ymd(new Date)};for(const c of['instagram','tiktok','whatsapp'])x[c]=$('p-'+c).value.trim();
+ if(!x.nome||!x.prog)return erroProduto('Informe o nome e o programa.')
+ if(x.antigo&&(!x.preco||x.antigo<=x.preco))return erroProduto('O preço antigo precisa ser maior que o preço atual. Se não houver desconto, deixe o antigo em branco.')
+ for(const c of CH)if(x[c]&&!linkProduto(x[c],x.prog))return erroProduto('Confira o link do '+CAN[c]+'. Use HTTPS e confira a loja selecionada.')
+ if(produtoInicial&&x.preco===produtoInicial.preco&&x.antigo===(produtoInicial.antigo||0)&&!$('p-ia').value)x.conf=produtoInicial.conf||''
  const ate=$('p-ia').value
  if(ate){
   const ds=caracteristicas(x.nome,x.destaques).itens
-  if(x.prog!=='shopee'||x.cupom||x.varia||!(x.antigo>x.preco&&x.preco>0)||!/^https:\/\/(?:s\.shopee\.com\.br|(?:www\.)?shopee\.com\.br|shope\.ee)\/[^\s]+$/i.test(x.whatsapp))return toast('Confira o link Shopee e o desconto sem cupom ou variação.')
-  if(ds.length<2||ds.length>3||ds.some(d=>d.length<3)||new Set(ds.map(d=>d.toLowerCase())).size!==ds.length)return toast('Separe dois ou três destaques diferentes com ponto e vírgula.')
+  if(x.prog!=='shopee'||x.cupom||x.varia||!(x.antigo>x.preco&&x.preco>0)||!/^https:\/\/(?:s\.shopee\.com\.br|(?:www\.)?shopee\.com\.br|shope\.ee)\/[^\s]+$/i.test(x.whatsapp))return erroProduto('Confira o link Shopee e o desconto sem cupom ou variação.')
+  if(ds.length<2||ds.length>3||ds.some(d=>d.length<3)||new Set(ds.map(d=>d.toLowerCase())).size!==ds.length)return erroProduto('Separe dois ou três destaques diferentes com ponto e vírgula.')
   x.iaAte=ate+':00-03:00'
-  if(!(Date.parse(x.iaAte)>Date.now()))return toast('Escolha uma validade futura.')
+  if(!(Date.parse(x.iaAte)>Date.now()))return erroProduto('Escolha uma validade futura.')
   Object.assign(x,{iaLink:x.whatsapp,iaPreco:x.preco,iaAntigo:x.antigo,iaNome:x.nome,iaDetalhes:x.destaques})
  }else x.iaAte=''
- const atualizando=!!edit,ref=edit?db.doc('produtos/'+edit):db.collection('produtos').doc();try{await write(()=>atualizando?ref.update(x):ref.set(x));$('d-pro').close();toast('Produto salvo.')}catch(e){fail(e)}};
+ const ref=edit?db.doc('produtos/'+edit):db.collection('produtos').doc(),antes=produtoInicial
+ const form=$('f-pro')
+ form.inert=true
+ btn.disabled=true
+ $('d-pro').oncancel=e=>e.preventDefault()
+ try{
+  await write(()=>ref.salvarProduto(antes,x))
+  $('d-pro').close()
+  toast('Produto salvo.')
+ }catch(e){falhaProduto(e)}
+ finally{form.inert=false;btn.disabled=false;$('d-pro').oncancel=null}};
 
 const texto=(p,l)=>[p.nome,'',p.preco?(p.antigo>p.preco?`De: ~${brl(p.antigo)}~`:null):null,p.preco?`💥${p.varia?'A partir de':'Por'}: ${brl(p.preco)}`:null,p.cupom?`🎟️ Cupom: ${p.cupom}`:null,p.preco||p.cupom?'':null,'📦 Compre aqui:',l,cfg.aviso?'\n'+cfg.aviso:null].filter(x=>x!=null).join('\n').replace(/\u00a0/g,' ');
 /* fila do WhatsApp */

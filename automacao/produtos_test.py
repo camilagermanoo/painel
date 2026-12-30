@@ -1,0 +1,95 @@
+"""Execute com Python, Playwright e Chromium. O banco fica apenas na memória."""
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+html = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
+original = html.split('<script>', 1)[1].split('</script>', 1)[0]
+docs = {f'produtos/{i}': dict(nome=f'Câmera {i:02}', prog='shopee', preco=49.90,
+        antigo=100, pct=15, whatsapp=f'https://s.shopee.com.br/{i}') for i in range(11)}
+docs["produtos/0"].update(instagram="https://s.shopee.com.br/ig", tiktok="https://s.shopee.com.br/tt")
+docs["fila/2099-01-01"] = dict(itens=dict(a=dict(pid="1", produto="Câmera 01", data="2099-01-01", hora="09:00", st="fila", txt="Teste")))
+docs["vendas/2025-01"] = dict(itens=dict(a=dict(produto="Câmera 00", prog="amazon", data="2025-01-01", st="paga", valor=50, com=1, canal="instagram")))
+mock = ('{const subs=[],docs=' + json.dumps(docs) + ';' +
+        original[original.index('const copia='):original.index('const ch=')] +
+        'const grava=async fn=>{fn(docs);avisa()};' +
+        original[original.index('let fila='):original.index('let abriu;')] +
+        'window.claude={use:async()=>({doc,collection})};}')
+html = html.replace(original, mock, 1)
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
+    p = browser.new_page()
+    errors = []
+    p.on('pageerror', lambda e: (errors.append(str(e)), print(e)))
+    p.set_default_timeout(2500)
+    p.route('**/*', lambda r: r.fulfill(body=html, content_type='text/html')
+            if r.request.url.startswith('http://localhost/') else r.abort())
+    p.goto('http://localhost/#produtos')
+    assert p.locator('.pd').count() == 11
+    p.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:s=>window.copied=s}})")
+    p.click('.pd summary')
+    assert 'nenhuma venda' in p.inner_text('.pd[open]')
+    assert '7,49' in p.inner_text('.pd[open]')
+    for channel, code in [('whatsapp','0'), ('tiktok','tt'), ('instagram','ig')]:
+        p.click(f'.pd[open] [data-cl="{channel}"]')
+        assert p.evaluate('window.copied') == 'https://s.shopee.com.br/' + code
+    p.click('[data-pd="1"] summary')
+    assert p.locator('.pd[open]').count() == 1
+    p.click('[data-ep="1"]')
+    p.fill('#p-preco','42')
+    p.click('#f-pro .pri')
+    assert 'fila' in p.inner_text('#p-erro')
+    p.click('#f-pro [data-close]')
+    p.fill('#p-q', 'shopee camera 00')
+    assert p.locator('.pd').count() == 1
+    p.click('.pd summary')
+    p.click('[data-ep="0"]')
+    for field, value, error in [('pct','101','comissão'), ('preco','-10','positivos'),
+                                ('antigo','9','maior'), ('whatsapp','https://amzn.to/abc','link')]:
+        el = p.locator('#p-'+field)
+        old = el.input_value()
+        el.fill(value)
+        p.click('#f-pro .pri')
+        assert error in p.inner_text('#p-erro')
+        el.fill(old)
+    p.fill('#p-pct','0')
+    p.click('#f-pro .pri')
+    assert 'Comissão 0%' in p.inner_text('.pd')
+    p.click('[data-ep="0"]')
+    assert p.input_value('#p-pct') == '0'
+    p.click('#f-pro [data-close]')
+    p.fill('#p-q','')
+    p.set_viewport_size(dict(width=360,height=740))
+    p.click('[data-open="pro"]')
+    p.fill('#p-nome','Fone ' + 'A'*100)
+    p.fill('#p-preco','1.299,90')
+    p.click('#f-pro .pri')
+    p.fill('#p-q','fone')
+    p.click('.pd summary')
+    assert '1.299,90' in p.inner_text('.pd')
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    p.once('dialog', lambda d: d.dismiss())
+    p.click('.pd [data-dp]')
+    assert p.locator('.pd').count() == 1
+    p.once('dialog', lambda d: d.accept())
+    p.click('.pd [data-dp]')
+    assert p.locator('.pd').count() == 0
+    p.click('#toast button')
+    assert p.locator('.pd').count() == 1
+    p.fill('#p-q','')
+    p.evaluate('''async () => {
+        const db = await window.claude.use('db')
+        for(let i=11;i<20;i++)await db.doc('produtos/'+i).set({nome:'Produto '+i,prog:'ml'})
+    }''')
+    assert 'Exibindo 20 de 21' in p.inner_text('#t-pro')
+    p.click('#mais-p')
+    assert p.locator('.pd').count() == 21
+    p.fill('#p-q','camera 00')
+    p.click('.pd summary')
+    p.click('[data-ep="0"]')
+    p.evaluate("async()=> (await window.claude.use('db')).doc('produtos/0').update({pct:12})")
+    p.click('#f-pro .pri')
+    assert 'outra sessão' in p.inner_text('#p-erro')
+    assert not errors
+    print('Produtos OK')
+    browser.close()
