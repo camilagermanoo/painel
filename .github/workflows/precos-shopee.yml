@@ -1,0 +1,45 @@
+name: Preços diários da Shopee
+on:
+  workflow_dispatch:
+  schedule:
+    # 09h17, 14h17 e 20h17 em Brasília. As duas últimas janelas atendem itens pendentes.
+    - cron: '17 12,17,23 * * *'
+permissions: {}
+concurrency:
+  group: precos-shopee
+  cancel-in-progress: false
+jobs:
+  verificar:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'camilagermanoo/painel'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Testar a conexão sem gravar
+        env:
+          PAINEL_GITHUB_TOKEN: ${{ github.token }}
+          PAINEL_CHAVE_BASE64: ${{ secrets.PAINEL_CHAVE_BASE64 }}
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: node automacao/precos.cjs --verificar
+  acompanhar:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.repository == 'camilagermanoo/painel' && vars.PRECOS_DIARIOS == 'ativo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Conferir os anúncios selecionados no painel
+        env:
+          PAINEL_GITHUB_TOKEN: ${{ github.token }}
+          PAINEL_CHAVE_BASE64: ${{ secrets.PAINEL_CHAVE_BASE64 }}
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+        run: node automacao/precos.cjs --registrar
