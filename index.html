@@ -20,6 +20,12 @@ const grava=async fn=>{for(let i=0;;i++){const d=copia(docs);fn(d);const r=JSON.
 let fila=Promise.resolve();const muda=fn=>{const p=fila.then(()=>grava(fn));fila=p.catch(()=>{});return p};
 // Revalida o produto e a fila a cada tentativa de escrita, inclusive após conflito no GitHub.
 const doc=path=>({
+ alternarEnvio:(grupo,ativo)=>muda(d=>{
+  const config=d[path]
+  if(!config||config.grupo!==grupo||!grupo)throw Error('Grupo alterado')
+  config.ativo=ativo
+  config.desde=Date.now()
+ }),
  revisarTexto:(id,antes,produto,aviso,txt)=>muda(d=>{
   const item=d[path]?.itens?.[id]
   if(!d['config/redacao']?.ativa||!item||item.st!=='fila'||JSON.stringify(item)!==antes||JSON.stringify(d['produtos/'+item.pid])!==produto||d['config/geral']?.aviso!==aviso)throw Error('alterada')
@@ -156,9 +162,13 @@ dialog::backdrop{background:#0b1726aa}
 <div class="row"><span id="agenda-resumo" class="mute" role="status"></span><button type="button" id="agenda-aplicar" hidden>Aplicar 39 ofertas das 9h às 22h</button></div>
 <div id="wa-top"><button id="wa-s">Sugestões</button><button id="wa-q">Na fila</button><select id="wa-day" aria-label="Dia"><option value="0">Hoje</option><option value="1" selected>Amanhã</option></select></div>
 <details class="wa-tools"><summary id="ia-state">Redação por IA · pausada</summary>
-<p class="mute">O painel sugere características pelo título. A fila automática de hoje depende do serviço em execução. Autorize cada oferta em Produtos. O envio ao grupo continua manual.</p>
+<p class="mute">O painel sugere características pelo título. A fila automática de hoje depende do serviço em execução. Autorize cada oferta em Produtos. O envio é manual até que você conecte e autorize um grupo.</p>
 <p id="monitor-info" class="mute"></p><button type="button" id="monitor-toggle" disabled>Ativar conferência e reposição</button>
 <button id="ia-toggle" disabled>Habilitar fila</button><p id="ia-last" class="mute"></p></details>
+<details class="wa-tools"><summary id="env-state">Envios ao grupo · desativados</summary>
+<p id="env-info" class="mute" role="status"></p>
+<p class="mute">Somente ofertas monitoradas da IA com preço conferido. A ativação vale a partir do próximo horário. Confira o grupo antes de autorizar.</p>
+<button type="button" id="env-toggle" disabled>Ativar envios</button></details>
 <div id="wa-rows"></div><p id="wa-status" class="mute"></p>
 <dialog id="wa-dialog"><div class="row sp"><h2 id="wa-title"></h2><button id="wa-close" aria-label="Fechar">×</button></div>
 <p class="mute" id="wa-meta"></p><p class="wa-g" id="wa-money"></p>
@@ -265,7 +275,7 @@ function produtos(){const a=[...prods].sort((x,y)=>x[1].nome.localeCompare(y[1].
  const k=$('o-pro').value;$('o-pro').innerHTML='<option value="">Escolha um produto</option>'+a.map(([id,p])=>`<option value="${esc(id)}">${esc(p.nome)}</option>`).join('');$('o-pro').value=prods.has(k)?k:''}
 function bot(){const a=all('envios').sort((x,y)=>y.hora-x.hora),h=ymd(new Date),w=day(h,-6),l=a.find(x=>x.ok);
  $('kb').innerHTML=[['Último envio',l?new Date(l.hora).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Nenhum ainda'],['Enviadas hoje',a.filter(x=>x.ok&&x.data==h).length],['Enviadas em 7 dias',a.filter(x=>x.ok&&x.data>=w).length],['Falhas em 7 dias',a.filter(x=>!x.ok&&x.data>=w).length]].map((k,i)=>`<div><p>${k[0]}</p><div class="${i?'num':'big'}" ${i?'':'style="font-size:40px"'}>${k[1]}</div></div>`).join('');
- $('t-env').innerHTML=a.length?`<table class="stack"><thead><tr><th>Quando</th><th>Produto</th><th>Canal</th><th>Resultado</th></tr></thead><tbody>${a.slice(0,30).map(x=>`<tr><td>${esc(new Date(x.hora).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</td><td>${esc(x.produto)}</td><td>${esc(CAN[x.canal])}</td><td>${x.ok?'✓ Enviada':'✕ Falhou'}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nenhum envio registrado.</p>'}
+ $('t-env').innerHTML=a.length?`<table class="stack"><thead><tr><th>Quando</th><th>Produto</th><th>Canal</th><th>Resultado</th></tr></thead><tbody>${a.slice(0,30).map(x=>`<tr><td>${esc(new Date(x.hora).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</td><td>${esc(x.produto)}</td><td>${esc(CAN[x.canal])}</td><td>${x.tentativa?(x.ok?'Aceita pelo WhatsApp':'Conferir no grupo'):x.ok?'✓ Enviada':'✕ Falhou'}</td></tr>`).join('')}</tbody></table>`:'<p class="mute">Nenhum envio registrado.</p>'}
 const render=()=>{visao();vendas();produtos();bot();fila_();extras();waDraw()};
 
 const TIT={"visao":"Visão geral","whatsapp":"WhatsApp","produtos":"Produtos","pesquisa":"Pesquisa","conteudo":"Conteúdo","vitrine":"Vitrine","resultados":"Resultados","configuracao":"Configuração"},ALIAS={vendas:'resultados',bot:'whatsapp',links:'produtos'};
@@ -501,7 +511,7 @@ async function dados(){const use=window.claude?.use;db=use?await use('db').catch
  const tm=setTimeout(()=>aviso('Os dados estão demorando para chegar. Continuo tentando.'),10000),err=()=>{clearTimeout(tm);aviso('A conexão com seus dados caiu. Recarregue a página.');ready={}};
  const sub=(c,f)=>db.collection(c).onSnapshot(s=>{f(s);if(!s.metadata.fromCache)ready[c]=true;if(tudo()){clearTimeout(tm);aviso('')}render()},err);
  for(const c of['vendas','envios','fila'])sub(c,s=>{raw[c].clear();for(const d of s.docs)raw[c].set(d.id,d.data().itens)});
- sub('ideias',s=>{ideias.clear();for(const d of s.docs)ideias.set(d.id,d.data())});sub('posts',s=>{posts.clear();for(const d of s.docs)posts.set(d.id,d.data())});let um=0;sub('config',s=>{iaConfig=s.docs.find(d=>d.id==='redacao')?.data()||{};const d=s.docs.find(d=>d.id=='geral');cfg=d?d.data():{};if(!um&&!s.metadata.fromCache){um=1;padrao()}});
+ sub('ideias',s=>{ideias.clear();for(const d of s.docs)ideias.set(d.id,d.data())});sub('posts',s=>{posts.clear();for(const d of s.docs)posts.set(d.id,d.data())});let um=0;sub('config',s=>{envConfig=s.docs.find(d=>d.id==='envios')?.data()||{};iaConfig=s.docs.find(d=>d.id==='redacao')?.data()||{};const d=s.docs.find(d=>d.id=='geral');cfg=d?d.data():{};if(!um&&!s.metadata.fromCache){um=1;padrao()}});
  sub('produtos',s=>{prods.clear();for(const d of s.docs)prods.set(d.id,d.data())})}
 const hot=window.claude?.hot,flds=['v-','p-','o-txt'];
 hot?.snapshot?.(()=>({c:sujo?[...document.querySelectorAll('#f-cfg [id]')].filter(e=>'value'in e&&e.type!='file'&&e.type!='button').map(e=>[e.id,e.value]):null,k:['ven','pro'].find(k=>$('d-'+k).open)||'',edit,f:[...document.querySelectorAll('#d-ven [id],#d-pro [id],#o-txt,#s-q,#s-nome,#s-url,#k-nome,#k-leg')].filter(e=>'value'in e&&e.id).map(e=>[e.id,e.value])}));
@@ -699,7 +709,15 @@ function revisarOferta(p,desc,aviso,original){
 }
 // Fim das características
 
-let iaConfig={}
+let iaConfig={},envConfig={}
+$('env-toggle').onclick=async e=>{
+ if(!okdb())return
+ const {grupo,nome}=envConfig,ativo=!envConfig.ativo
+ if(ativo&&(!grupo||!iaConfig.ativa||!confirm('Autorizar o envio automático das ofertas monitoradas ao grupo '+nome+' a partir do próximo horário?')))return
+ e.currentTarget.disabled=true
+ try{await write(()=>db.doc('config/envios').alternarEnvio(grupo,ativo))}
+ catch{toast('Confira a conexão e o grupo antes de tentar novamente.')}finally{waDraw()}
+}
 $('monitor-toggle').onclick=async()=>{
  if(!okdb())return
  const validar=!iaConfig.validar
@@ -709,6 +727,8 @@ $('monitor-toggle').onclick=async()=>{
 }
 function situacao(x){
  if(!x.monitorada)return ''
+ if(all('envios').some(e=>e.id==='wa-'+x.data+'-'+x.hora.replace(':','')&&e.tentativa))return 'Tentativa registrada. Confira o grupo antes de repetir.'
+ if(envConfig.ativo&&Date.parse(x.data+'T'+x.hora+':00-03:00')>=envConfig.desde)return 'Reservada para envio automático'
  if(!iaConfig.ativa)return 'Fila pausada'
  if(x.origem!=='ia')return 'Revisão necessária'
  const p=prods.get(x.pid)
@@ -739,6 +759,10 @@ function waPlan(){
  return {data,queue,...planejarWA([...prods],all('fila'),all('envios'),data,minute,LOJA)}
 }
 function waDraw(){
+ $('env-state').textContent='Envios ao grupo · '+(envConfig.ativo?(iaConfig.ativa?'autorizados':'pausados com a IA'):'desativados')
+ $('env-info').textContent=envConfig.grupo?'Destino cadastrado — '+envConfig.nome+'. O programa de envio precisa estar em execução.':'Nenhum grupo cadastrado. Verifique a elegibilidade e o ID do grupo na API oficial da Meta antes de ativar os envios.'
+ $('env-toggle').disabled=!tudo()||!envConfig.grupo||(!envConfig.ativo&&!iaConfig.ativa)
+ $('env-toggle').textContent=envConfig.ativo?'Pausar envios':'Ativar envios'
  $('ia-state').textContent='Redação por IA · '+(iaConfig.ativa?'autorizada':'pausada')
  $('monitor-toggle').disabled=!tudo()
  $('monitor-toggle').textContent=iaConfig.validar?'Desativar para novas ofertas':'Ativar conferência e reposição'

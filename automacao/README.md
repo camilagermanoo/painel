@@ -35,3 +35,16 @@ Em Produtos, confira os IDs numéricos de loja e item da Shopee, a validade, os 
 O serviço tenta preparar uma oferta a cada cinco minutos nos horários disponíveis da grade de 09h a 21h40, respeitando o limite salvo. Verifica a fila a cada minuto. A partir de dez minutos antes da reserva, consulta productOfferV2, conferindo identidade, nome, preços mínimo e máximo e desconto percentual arredondado. O preço anterior vem do cadastro. A consulta não comprova estoque, preço final do checkout ou atribuição da comissão.
 
 A fila libera os atalhos de compartilhamento monitorados apenas durante os 20 minutos reservados e com conferência de menos de cinco minutos. Uma falha de API mantém a pendência. Saída do catálogo ou divergência de preço permite testar até quatro alternativas autorizadas, preservando o histórico. A pausa da IA suspende a preparação e as conferências. Ao desativar só a opção de conferência, ofertas já monitoradas continuam em conferência sem reposição. Para editar uma oferta monitorada, retire-a da fila e prepare outra manualmente. Nenhuma mensagem é enviada pelo serviço.
+
+## Envio pela API oficial da Meta no Windows
+
+O programa usa a Groups API da WhatsApp Business Platform. Verifique a elegibilidade da conta e a disponibilidade do grupo no [portal da Meta](https://developers.facebook.com/docs/whatsapp/). Um grupo criado no aplicativo, o nome do grupo e o link de convite não garantem acesso pela API. Se a Meta não reconhecer o grupo, pare antes da vinculação. Nenhum grupo é criado automaticamente.
+
+Use Node.js 22 ou superior no computador. Guarde as variáveis no ambiente privado do processo, fora do Git, do HTML e do chat. Não é necessário instalar pacotes. Use WA_VERSION para a versão suportada pela conta, com o prefixo v, WA_PHONE_ID para o ID do número empresarial, WA_GROUP_ID para o ID oficial do grupo e WA_TOKEN para o token de acesso da Meta. Para vincular e iniciar também são necessários PAINEL_CHAVE_BASE64 e PAINEL_GITHUB_TOKEN conforme a seção Serviço.
+
+1. Rode `node automacao/meta.cjs verificar`. Confira o nome retornado pelo GET da Meta. Esse comando não grava nem envia mensagens.
+2. Depois de confirmar o destino, rode `node automacao/meta.cjs vincular`. O painel salva apenas o ID e o nome do grupo em config/envios, inicialmente pausado.
+3. Rode `node automacao/meta.cjs iniciar` em um terminal separado. Mantenha o computador ligado, com o serviço de fila e a conferência de preços funcionando. Não execute duas instâncias.
+4. No painel, abra WhatsApp e Envios ao grupo. Confira o destino e só então ative. A autorização vale para os próximos horários monitorados. Pause antes de trocar o grupo. Para interromper localmente use Ctrl+C. Uma requisição já transmitida não pode ser cancelada pelo painel.
+
+O programa reserva o horário no painel criptografado antes do POST. Só aceita uma oferta monitorada da IA por horário, com preço conferido há menos de cinco minutos. Respeite as regras da Meta e o consentimento dos participantes para promoções. O recibo indica aceite da API, sem confirmar entrega. Se a tentativa ficar sem recibo, confira o grupo e o histórico manualmente. Não há reenvio automático. Os testes em `node automacao/envios.test.cjs` simulam a API.
