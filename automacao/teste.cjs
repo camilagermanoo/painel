@@ -18,7 +18,7 @@ for(const cambio of [{cupom:'abc'},{varia:true},{preco:101},{whatsapp:'https://m
   assert.equal(sim([['x',{...itens[0][1],...cambio}]]).plano.length,0)
 assert.equal(sim([itens[0],['x',{...itens[0][1],nome:'Outro'}]]).plano.length,1)
 console.log('Scripts, agenda, fila, envios, links e preços OK')
-const money=html.slice(html.indexOf('function comissao('),html.indexOf('let waQueue='))
+const money=html.slice(html.indexOf('function comissao('),html.indexOf('let iaConfig='))
 vm.runInNewContext('const brl=x=>x.toFixed(2);'+money,ctx)
 assert.match(ctx.comissao({preco:79.90,pct:8}),/8%.*6.39/)
 assert.equal(ctx.comissao({preco:79.90}),'Comissão não informada')
