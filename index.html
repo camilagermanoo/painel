@@ -717,4 +717,20 @@ $('wa-day').onchange=waDraw
 
 route();render();dados();hot?.ready?hot.ready(start):start(hot?.data);
 }
-</script></body></html>
+</script><script>
+// Botão "Buscar ofertas agora": só pede ao robô do GitHub para rodar. Não altera dados nem o resto do painel.
+(async()=>{const TESTE=location.hostname=='localhost',API=TESTE?location.origin+'/api':'https://api.github.com',DONO=TESTE?'teste':location.hostname.split('.')[0],db=await window.claude.use('db');if(!db)return;
+const ref=db.doc('config/botao'),robo=document.getElementById('robo'),of=document.getElementById('r-of'),cfg=document.querySelector('#s-configuracao .in');if(!robo||!of||!cfg)return;
+const d=document.createElement('div');d.innerHTML='<div class="row"><button type="button" class="pri" id="bo-b">Buscar ofertas agora</button></div><p id="bo-m" class="mute" role="status"></p>';robo.append(d);
+const f=document.createElement('form');f.id='bo-f';f.style.cssText='max-width:680px;margin-top:32px';f.innerHTML='<h2>Botão de buscar ofertas</h2><p class="mute" id="bo-s"></p><div class="f"><label class="w">Código do botão<input id="bo-c" type="password" autocomplete="off" required></label></div><button>Salvar código</button>';cfg.append(f);
+const b=document.getElementById('bo-b'),m=t=>document.getElementById('bo-m').textContent=t,s=t=>document.getElementById('bo-s').textContent=t,le=async()=>{const x=await ref.get();return x.exists?x.data()?.t||'':''};
+const sit=async()=>s(await le()?'Código salvo. Para trocar, cole o novo.':'Falta o código. Ele só permite acionar o robô.');sit();
+f.onsubmit=async e=>{e.preventDefault();const c=document.getElementById('bo-c'),t=c.value.trim(),k=f.querySelector('button');if(!/^[\w-]{8,300}$/.test(t))return s('Esse código não parece certo. Copie de novo.');k.disabled=true;try{await ref.set({t});c.value='';await sit()}catch{s('Não consegui salvar. Tente de novo.')}k.disabled=false};
+let fim=0;const solta=()=>{clearTimeout(fim);fim=0;b.disabled=false};
+new MutationObserver(()=>{if(fim){solta();m('Busca terminada. O resultado está acima.')}}).observe(of,{childList:true,characterData:true,subtree:true});
+b.onclick=async()=>{b.disabled=true;m('Chamando o robô…');try{const t=await le();if(!t){m('Falta salvar o código do botão na aba Configuração.');return solta()}
+ const r=await fetch(`${API}/repos/${DONO}/painel-afiliados/actions/workflows/robo.yml/dispatches`,{method:'POST',headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'},body:'{"ref":"main"}'});
+ if(!r.ok){m([401,403,404].includes(r.status)?'O código do botão venceu ou está errado. Salve um novo na aba Configuração.':'O GitHub não aceitou agora. Tente de novo em alguns minutos.');return solta()}
+ m('Robô chamado. A busca leva uns 7 minutos, e as ofertas aparecem aqui sozinhas.');fim=setTimeout(()=>{solta();m('Está demorando mais que o normal. Confira a fila daqui a pouco.')},12e5)}catch{m('Não consegui chamar o robô. Confira a internet.');solta()}}})();
+</script>
+</body></html>
