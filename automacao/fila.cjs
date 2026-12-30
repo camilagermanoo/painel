@@ -1,7 +1,7 @@
 'use strict'
 const {webcrypto:crypto}=require('node:crypto')
 const {setTimeout:esperar}=require('node:timers/promises')
-const {caracteristicas,fraseCurta}=require('./destaques.cjs')
+const {caracteristicas,descricao,montarOferta}=require('./destaques.cjs')
 const base='https://api.github.com/repos/camilagermanoo/painel'
 const zona={timeZone:'America/Sao_Paulo'}
 const dia=t=>t.toLocaleDateString('sv-SE',zona)
@@ -77,12 +77,12 @@ async function ciclo({ler,salvar,ia=redigir,relogio=()=>new Date()}){
  const ordem=await ia(p.nome,ds)
  if(!Array.isArray(ordem)||![2,3].includes(ordem.length)||new Set(ordem).size!==ordem.length||
     !ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length))return 'recusada'
- const desc=fraseCurta(ordem.map(i=>ds[i]))
+ const desc=descricao(p.nome,ordem.map(i=>ds[i]))
  if(desc.length>150)return 'recusada'
  const b=await ler(),docs=b.dados.docs
  if(a.sha!==b.sha||JSON.stringify(escolher(docs,relogio()))!==JSON.stringify(item))return 'alterada'
  const aviso=docs['config/geral']?.aviso
- const txt=['🔥 *'+titulo+'*',desc,'❌ De '+brl(p.antigo)+'\n✅ *Por '+brl(p.preco)+'*','🛒 Garanta o seu: '+p.whatsapp,aviso].filter(Boolean).join('\n\n')
+ const txt=montarOferta(p,titulo,desc,p.whatsapp,aviso,brl)
  docs["config/redacao"].ultima=relogio().toISOString()
  const fila=docs['fila/'+data]??={itens:{}}
  const id='ia-'+crypto.randomUUID()

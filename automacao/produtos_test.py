@@ -44,6 +44,9 @@ with sync_playwright() as pw:
         tab.close()
         msg = parse_qs(dest.query)['text'][0] if channel == 'whatsapp' else p.evaluate('window.copied')
         assert link in msg and 'Câmera 00' in msg and '49,90' in msg
+        assert msg.startswith('⚡ ') and '�' not in msg and 'ðŸ' not in msg
+        assert 'Economize R$ 50,10' in msg.replace(chr(160), ' ')
+        assert ('*' in msg) == (channel == 'whatsapp')
         assert 'Comissão' not in msg and '7,49' not in msg
         p.select_option('.pd[open] select', channel)
         p.click('.pd[open] [data-link-loja]')

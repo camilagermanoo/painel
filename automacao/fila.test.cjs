@@ -75,7 +75,7 @@ test('campos vazios usam apenas especificações explícitas e mantêm o modelo'
  p.destaques=p.iaDetalhes=''
  assert.equal(await ciclo(f),'agendada')
  const [x]=Object.values(f.docs['fila/2026-01-02'].itens)
- assert.ok(x.txt.startsWith('🔥 *Fone Bluetooth 5.3*\n\nCancelamento de ruído e bateria de 30 h.'))
+ assert.ok(x.txt.startsWith('⚡ *Fone Bluetooth 5.3*\n\nMenos barulho no caminho, mais espaço pra sua playlist. Cancelamento de ruído e bateria de 30 h.'))
  assert.equal(x.produto,fone)
  assert.equal(x.txt.split('Bluetooth').length,2)
  assert.ok(x.txt.endsWith(p.whatsapp))
@@ -88,4 +88,17 @@ test('painel e serviço executam as mesmas regras de extração',()=>{
  const fs=require('node:fs'),path=require('node:path')
  const fonte=fs.readFileSync(path.join(__dirname,'destaques.cjs'),'utf8').split('module.exports')[0]
  assert.ok(fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').includes(fonte))
+})
+test('mensagem legível no WhatsApp, sem corromper o link nem inventar benefícios',()=>{
+ const {descricao,montarOferta}=require('./destaques.cjs')
+ const link='https://s.shopee.com.br/item?x=1&ref=a%2Bb'
+ const p={preco:115,antigo:250}
+ const txt=montarOferta(p,'ðŸ”¥ Fone �\uD800','Som 🎧',link,'',n=>n.toFixed(2))
+ assert.equal(decodeURIComponent(encodeURIComponent(txt)),txt)
+ assert.ok(txt.startsWith('⚡ *Fone*'))
+ assert.ok(txt.endsWith(link))
+ assert.match(txt,/Economize 135.00/)
+ assert.equal(descricao('Fone sem cancelamento de ruído',[]),'')
+ assert.match(descricao('Mouse sem fio',['sem fio']),/sem cabo/)
+ assert.doesNotMatch(montarOferta({...p,varia:true},'Mouse','',link,'',String),/Economize/)
 })

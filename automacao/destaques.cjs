@@ -31,7 +31,7 @@ function caracteristicas(nome, salvas=''){
  if(!achados.length)return vazio
  // Mantém o nome e o modelo antes dos destaques. Não remove variantes desconhecidas.
  const resto=achados.reduceRight((s,a)=>s.slice(0,a.inicio)+' '+s.slice(a.fim),original)
- const limpar=s=>s.replace(/\b(?:original|e|com)\b|à prova d[’']água|[+|,]/gi,' ').replace(/\s+/g,' ').trim().replace(/[-–]+$/,'').trim()
+ const limpar=s=>s.replace(/\b(?:original|e|com)\b|à prova d[’']água|(?<!\d)\+|[|,]/gi,' ').replace(/\s+/g,' ').trim().replace(/[-–]+$/,'').trim()
  const completo=limpar(resto)
  const inicio=limpar(original.slice(0,achados[0].inicio))
  let titulo=original,fora=achados
@@ -63,5 +63,40 @@ function fraseCurta(itens){
  const frase=partes.length===1?partes[0]:partes.slice(0,-1).join(', ')+' e '+partes.at(-1)
  return frase[0].toUpperCase()+frase.slice(1)+(/[.!?]$/.test(frase)?'':'.')
 }
+function limparOferta(s){
+ return String(s||'').replace(/(?:ðŸ|ð\x9f)[^\s]{0,2}|[�\uD800-\uDFFF]|\p{Extended_Pictographic}|[\uFE0F\u200D]/gu,'').replace(/[ \t]+/g,' ').trim()
+}
+function descricao(nome,itens){
+ const ficha=limparOferta(fraseCurta(itens))
+ if(/\b(?:não|sem (?!fio\b)|opcional|exceto)\b/i.test(nome+' '+ficha))return ficha
+ const dados=itens.join(' ')
+ const tipo=limparOferta(nome)
+ let chamada=''
+ if(/^(fone|headset|earbud)/i.test(tipo)){
+  if(/cancelamento de ruído/i.test(dados))chamada='Menos barulho no caminho, mais espaço pra sua playlist.'
+  else if(/microfone/i.test(dados))chamada='Da playlist pra chamada sem trocar de fone.'
+  else chamada='Qual música você colocaria primeiro?'
+ }else if(/^mouse\b/i.test(tipo)){
+  if(/silencioso/i.test(dados))chamada='Pra trabalhar até tarde sem aquele clique a cada segundo.'
+  else if(/sem fio|bluetooth/i.test(dados))chamada='Mais espaço pra mover o mouse, sem cabo atravessando a mesa.'
+  else chamada=/gamer/i.test(tipo)?'De olho no próximo upgrade do seu setup?':'Hora de trocar o mouse da mesa?'
+ }else if(/^smartwatch/i.test(tipo)){
+  chamada=/GPS/i.test(dados)?'Qual vai ser a rota do próximo treino?':'Que tal acompanhar o treino pelo pulso?'
+ }else if(/^monitor/i.test(tipo)&&/\d+\s*Hz/i.test(dados))chamada='De olho na fluidez dos jogos? Confira a taxa de atualização.'
+ else if(/^cabo/i.test(tipo)&&/[34] em 1/i.test(tipo))chamada='Um cabo só pra levar na mochila no lugar de vários.'
+ else if(/^câmera externa/i.test(tipo))chamada='Quer ficar de olho na entrada de casa?'
+ else if(/^mini caixa de som.*karaok/i.test(tipo))chamada='Quem vai puxar a primeira música do karaokê?'
+ else if(/^ssd\b/i.test(tipo))chamada='Faltou espaço pra instalar o próximo jogo?'
+ const frase=[chamada,ficha].filter(Boolean).join(' ')
+ return frase.length<=150?frase:ficha
+}
+function montarOferta(p,titulo,desc,link,aviso,moeda,whatsapp=true){
+ const destaque=s=>whatsapp?'*'+s+'*':s
+ const desconto=p.antigo>p.preco&&p.preco>0&&!p.varia
+ const preco=p.preco>0?destaque((p.varia?'A partir de ':'Por ')+moeda(p.preco)):''
+ const valores=desconto?'De '+moeda(p.antigo)+' por '+destaque(moeda(p.preco))+'\nEconomize '+moeda((Math.round(p.antigo*100)-Math.round(p.preco*100))/100):preco
+ const compra=[valores,p.cupom?'Cupom: '+limparOferta(p.cupom):''].filter(Boolean).join('\n')
+ return ['⚡ '+destaque(limparOferta(titulo)),limparOferta(desc),compra,'Confira a oferta:\n'+link,limparOferta(aviso)].filter(Boolean).join('\n\n')
+}
 // Fim das características
-module.exports={caracteristicas,fraseCurta}
+module.exports={caracteristicas,fraseCurta,descricao,montarOferta}
