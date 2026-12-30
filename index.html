@@ -157,6 +157,7 @@ dialog::backdrop{background:#0b1726aa}
 <div id="wa-top"><button id="wa-s">Sugestões</button><button id="wa-q">Na fila</button><select id="wa-day" aria-label="Dia"><option value="0">Hoje</option><option value="1" selected>Amanhã</option></select></div>
 <details class="wa-tools"><summary id="ia-state">Redação por IA · pausada</summary>
 <p class="mute">O painel sugere características pelo título. A fila automática de hoje depende do serviço em execução. Autorize cada oferta em Produtos. O envio ao grupo continua manual.</p>
+<p id="monitor-info" class="mute"></p><button type="button" id="monitor-toggle" disabled>Ativar conferência e reposição</button>
 <button id="ia-toggle" disabled>Habilitar fila</button><p id="ia-last" class="mute"></p></details>
 <div id="wa-rows"></div><p id="wa-status" class="mute"></p>
 <dialog id="wa-dialog"><div class="row sp"><h2 id="wa-title"></h2><button id="wa-close" aria-label="Fechar">×</button></div>
@@ -187,6 +188,10 @@ dialog::backdrop{background:#0b1726aa}
 <dialog id="d-pro" aria-labelledby="h-pro"><form id="f-pro"><h2 id="h-pro">Produto</h2><div class="f">
 <label class="w">Nome<input id="p-nome" required></label><label class="w">Programa<select id="p-prog"></select></label>
 <label class="w">Autorizar IA até (Brasília, só Shopee)<input id="p-ia" type="datetime-local"><small>Deixe em branco para manter manual. Confira o link de afiliado, os preços e a validade. Se o título já tiver dois destaques, deixe o campo abaixo vazio. Para informar outros, separe-os com ponto e vírgula.</small></label>
+<details class="w"><summary>Conferência de preço na Shopee</summary>
+<p class="mute">Para a fila monitorada, informe os IDs da loja e do produto. Não inclua senhas ou chaves.</p>
+<label>ID da loja<input id="p-loja" inputmode="numeric" pattern="[1-9][0-9]{0,15}"></label>
+<label>ID do produto<input id="p-item" inputmode="numeric" pattern="[1-9][0-9]{0,15}"></label></details>
 <label class="w">Características para WhatsApp<input id="p-det" maxlength="150" placeholder="Ex. Bluetooth e sensor de 1600 DPI"></label><label>Preço (R$)<input id="p-preco" inputmode="decimal"></label><label>Comissão (%)<input id="p-pct" inputmode="decimal"></label><label>Preço antigo (R$, opcional)<input id="p-antigo" inputmode="decimal"></label><label>Cupom (opcional)<input id="p-cupom"></label>
 <label class="w">Link de afiliado para usar no Instagram<input id="p-instagram" type="url" placeholder="https://"></label><label class="w">Link de afiliado para usar no TikTok<input id="p-tiktok" type="url" placeholder="https://"></label><label class="w">Link de afiliado para usar no WhatsApp<input id="p-whatsapp" type="url" placeholder="https://"></label></div>
 <p id="p-erro" role="alert" hidden></p><div class="row"><button class="pri">Salvar produto</button><button type="button" data-close>Cancelar</button></div></form></dialog>
@@ -355,7 +360,7 @@ function falhaProduto(e){
  else toast(msg)
 }
 function open(k,id){edit=id||null;if(k=='ven'){const v=id&&all('vendas').find(x=>x.id==id);$('f-ven').reset();if(v){for(const f of['produto','prog','canal','data','st','pedido'])$('v-'+f).value=v[f]||'';$('v-valor').value=inp(v.valor);$('v-com').value=inp(v.com)}else{$('v-data').value=ymd(new Date);$('v-canal').value='outro'}$('h-ven').textContent=v?'Editar venda':'Nova venda'}
- if(k=='pro'){const p=id&&prods.get(id);produtoInicial=p;erroProduto('');$('f-pro').reset();if(p){for(const f of['nome','prog','instagram','tiktok','whatsapp'])$('p-'+f).value=p[f]||'';$('p-det').value=p.destaques||'';$('p-ia').value=Date.parse(p.iaAte)>Date.now()?new Date(Date.parse(p.iaAte)-10800000).toISOString().slice(0,16):'';$('p-preco').value=inp(p.preco);$('p-pct').value=p.pct===0?'0':inp(p.pct);$('p-antigo').value=inp(p.antigo);$('p-cupom').value=p.cupom||''}$('h-pro').textContent=p?'Editar produto':'Novo produto'}
+ if(k=='pro'){const p=id&&prods.get(id);produtoInicial=p;erroProduto('');$('f-pro').reset();if(p){for(const f of['nome','prog','instagram','tiktok','whatsapp'])$('p-'+f).value=p[f]||'';$('p-loja').value=p.shopId||'';$('p-item').value=p.itemId||'';$('p-det').value=p.destaques||'';$('p-ia').value=Date.parse(p.iaAte)>Date.now()?new Date(Date.parse(p.iaAte)-10800000).toISOString().slice(0,16):'';$('p-preco').value=inp(p.preco);$('p-pct').value=p.pct===0?'0':inp(p.pct);$('p-antigo').value=inp(p.antigo);$('p-cupom').value=p.cupom||''}$('h-pro').textContent=p?'Editar produto':'Novo produto'}
  if(k=='imp'){csv=null;$('i-file').value='';$('i-map').innerHTML='';$('i-go').disabled=true}
  $('d-'+k).showModal()}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -385,6 +390,11 @@ $('f-pro').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.query
  if(x.antigo&&(!x.preco||x.antigo<=x.preco))return erroProduto('O preço antigo precisa ser maior que o preço atual. Se não houver desconto, deixe o antigo em branco.')
  for(const c of CH)if(x[c]&&!linkProduto(x[c],x.prog))return erroProduto('Confira o link do '+CAN[c]+'. Use HTTPS e confira a loja selecionada.')
  if(produtoInicial&&x.preco===produtoInicial.preco&&x.antigo===(produtoInicial.antigo||0)&&!$('p-ia').value)x.conf=produtoInicial.conf||''
+ if(x.prog==='shopee'){
+  const loja=$('p-loja').value,item=$('p-item').value
+  if(!!loja!==!!item||![loja,item].every(v=>Number.isSafeInteger(+v)))return erroProduto('Preencha os dois IDs da Shopee ou deixe ambos vazios.')
+  if(loja!==String(produtoInicial?.shopId||'')||item!==String(produtoInicial?.itemId||''))Object.assign(x,{shopId:loja,itemId:item})
+ }
  const ate=$('p-ia').value
  if(ate){
   const ds=caracteristicas(x.nome,x.destaques).itens
@@ -415,7 +425,7 @@ const texto=(p,l,canal='whatsapp')=>{
 const wa=s=>'https://wa.me/?text='+encodeURIComponent(s),hm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),mi=s=>+s.slice(0,2)*60+ +s.slice(3,5);
 let fh='';
 function fila_(){if($('fila').contains(document.activeElement)&&document.activeElement.tagName=='TEXTAREA')return;const h=ymd(new Date),n=new Date,ag=n.getHours()*60+n.getMinutes(),td=all('fila').filter(x=>x.data>=h),a=td.filter(x=>x.st=='fila').sort((x,y)=>(x.data+x.hora<y.data+y.hora?-1:1)),env=td.filter(x=>x.data==h&&x.st=='enviada').length;
- const s=a.length?`<p class="mute">${a.length} na fila${env?`, ${env} da fila de hoje já ${env==1?'enviada':'enviadas'}`:''}. Confira o preço no site antes de enviar.</p>`+a.map(x=>{const p=prods.get(x.pid),c=p?.conf;return `<div class="of"><div><div class="num">${esc(x.hora)}</div><p class="mute" style="margin:4px 0">${x.data==h?'Hoje':esc(br(x.data).slice(0,5))}</p>${x.data==h&&mi(x.hora)<=ag?'<span class="tag">Hora de enviar</span>':''}</div><div><strong>${esc(x.produto)}</strong>${p?'<small class="wa-g">'+comissao(p)+'</small>':''}${c?` <span class="mute">preço salvo em ${esc(br(c).slice(0,5))}</span>`:''}<textarea id="ft-${esc(x.id)}" data-ft="${esc(x.id)}" aria-label="Mensagem de ${esc(x.produto)}">${esc(x.txt)}</textarea><div class="row"><a class="pri" target="_blank" rel="noopener" href="${esc(wa(x.txt))}">Abrir no WhatsApp</a><button data-fc="${esc(x.id)}">Copiar</button><button data-fe="${esc(x.id)}">Já enviei</button><button class="txt" data-fp="${esc(x.id)}">Tirar da fila</button></div></div></div>`}).join(''):`<p class="empty">${env?'Tudo enviado por hoje.':[...prods.values()].some(p=>/^https:\/\//.test(p.whatsapp||''))?'A fila está vazia. Escolha a quantidade e os horários e prepare as ofertas.':'Cadastre produtos com link para o WhatsApp na aba Produtos. Depois, volte aqui para preparar as ofertas.'}</p>`;
+ const s=a.length?`<p class="mute">${a.length} na fila${env?`, ${env} da fila de hoje já ${env==1?'enviada':'enviadas'}`:''}. Confira o preço no site antes de enviar.</p>`+a.map(x=>{const p=prods.get(x.pid),c=p?.conf,bloqueio=situacao(x);return `<div class="of"><div><div class="num">${esc(x.hora)}</div><p class="mute" style="margin:4px 0">${x.data==h?'Hoje':esc(br(x.data).slice(0,5))}</p>${x.data==h&&mi(x.hora)<=ag?'<span class="tag">Hora de enviar</span>':''}</div><div><strong>${esc(x.produto)}</strong>${p?'<small class="wa-g">'+comissao(p)+'</small>':''}${c?` <span class="mute">preço salvo em ${esc(br(c).slice(0,5))}</span>`:''}${x.monitorada?'<p class="mute">'+esc(bloqueio||'Preço conferido na Shopee')+'</p>':''}<textarea ${x.monitorada?'readonly':''} id="ft-${esc(x.id)}" data-ft="${esc(x.id)}" aria-label="Mensagem de ${esc(x.produto)}">${esc(x.txt)}</textarea><div class="row"><a class="pri" target="_blank" rel="noopener" data-envio="${esc(x.id)}" ${bloqueio?'aria-disabled="true"':'href="'+esc(wa(x.txt))+'"'}>Abrir no WhatsApp</a><button ${bloqueio?'disabled':''} data-fc="${esc(x.id)}">Copiar</button><button data-fe="${esc(x.id)}">Já enviei</button><button class="txt" data-fp="${esc(x.id)}">Tirar da fila</button></div></div></div>`}).join(''):`<p class="empty">${env?'Tudo enviado por hoje.':[...prods.values()].some(p=>/^https:\/\//.test(p.whatsapp||''))?'A fila está vazia. Escolha a quantidade e os horários e prepare as ofertas.':'Cadastre produtos com link para o WhatsApp na aba Produtos. Depois, volte aqui para preparar as ofertas.'}</p>`;
  if(s!=fh){fh=s;$('fila').innerHTML=s}}
 setInterval(fila_,60000);
 $('q-ok').onclick=()=>{if(!okdb())return;const n=new Date,am=+$('q-dia').value,zone={timeZone:'America/Sao_Paulo'},data=day(n.toLocaleDateString('sv-SE',zone),am)
@@ -450,7 +460,12 @@ const fx=id=>all('fila').find(x=>x.id==id);
 $('fila').addEventListener('input',e=>{if(e.target.dataset.ft)e.target.closest('.of').querySelector('a').href=wa(e.target.value)});
 $('fila').addEventListener('change',e=>{const id=e.target.dataset.ft,v=e.target.value,x=fx(id);if(x&&okdb())setTimeout(()=>patch('fila',x.data,{[id]:{txt:v}}).catch(fail),600)});
 $('fila').addEventListener('focusout',()=>setTimeout(fila_,900));
-$('fila').addEventListener('click',e=>{const d=e.target.dataset;if(d.fc){const a=$('ft-'+d.fc);navigator.clipboard.writeText(a.value).then(()=>toast('Mensagem copiada.'),()=>{a.select();toast('Selecione e copie a mensagem.')})}
+$('fila').addEventListener('click',e=>{const d=e.target.dataset
+ if(d.fc||d.envio){
+  const atual=fx(d.fc||d.envio)
+  if(!atual||atual.st!=='fila'||situacao(atual)){e.preventDefault();fila_();return toast('Oferta pendente ou fora do horário. Confira a fila.')}
+ }
+ if(d.fc){const a=$('ft-'+d.fc);navigator.clipboard.writeText(a.value).then(()=>toast('Mensagem copiada.'),()=>{a.select();toast('Selecione e copie a mensagem.')})}
  const id=d.fe||d.fp,x=id&&fx(id);if(!x||!okdb())return;const st=d.fe?'enviada':'fora',n=ymd(new Date),k=n.slice(0,7),eid=hash(id+'envio');
  (async()=>{if(d.fe)await patch('envios',k,{[eid]:{produto:x.produto,canal:'whatsapp',ok:true,hora:Date.now(),data:n}});await patch('fila',x.data,{[id]:{st}})})().then(()=>toast(d.fe?'Marcada como enviada.':'Tirada da fila.',async()=>{try{await patch('fila',x.data,{[id]:{st:'fila'}});if(d.fe)await patch('envios',k,{[eid]:null})}catch(e){fail(e)}}),fail)});
 
@@ -685,12 +700,34 @@ function revisarOferta(p,desc,aviso,original){
 // Fim das características
 
 let iaConfig={}
+$('monitor-toggle').onclick=async()=>{
+ if(!okdb())return
+ const validar=!iaConfig.validar
+ if(validar&&!confirm('Conferir preços e substituir ofertas indisponíveis entre as novas ofertas da IA? Requer o serviço atualizado, acesso à API Shopee e produtos autorizados com IDs. Pode gerar custos de IA.'))return
+ $('monitor-toggle').disabled=true
+ try{await write(()=>db.doc('config/redacao').update({validar}))}catch(e){fail(e)}finally{waDraw()}
+}
+function situacao(x){
+ if(!x.monitorada)return ''
+ if(!iaConfig.ativa)return 'Fila pausada'
+ if(x.origem!=='ia')return 'Revisão necessária'
+ const p=prods.get(x.pid)
+ if(!p||p.preco!==x.iaPreco||p.antigo!==x.iaAntigo||p.whatsapp!==x.iaLink||p.nome!==x.produto||!(Date.parse(p.iaAte)>Date.now()))return 'Cadastro alterado ou autorização vencida'
+ if(x.txt!==x.textoGerado)return 'Texto editado · revisar manualmente'
+ if(x.validacao!=='conferida')return 'Shopee · '+(x.validacao||'aguardando')
+ if(!(Date.now()>=x.verificada&&Date.now()-x.verificada<300000))return 'Conferência vencida'
+ const t=Date.parse(x.data+'T'+x.hora+':00-03:00')
+ if(!(Date.now()>=t&&Date.now()<t+1200000))return 'Fora do horário reservado'
+ return ''
+}
+setInterval(()=>{if(tudo()&&all('fila').some(x=>x.monitorada&&x.st==='fila')){fila_();if(waQueue&&!waDialog.open)waDraw()}},30000)
+
 $('ia-toggle').onclick=async()=>{
  if(!okdb())return
  const ativa=!iaConfig.ativa
  if(ativa&&!confirm('Permitir que o serviço envie nome e características dos produtos autorizados à OpenAI para preparar a fila? A API pode gerar custos.'))return
  $('ia-toggle').disabled=true
- try{await write(()=>db.doc('config/redacao').set({...iaConfig,ativa}))}catch(e){fail(e)}finally{waDraw()}
+ try{await write(()=>db.doc('config/redacao').update({ativa}))}catch(e){fail(e)}finally{waDraw()}
 }
 let waQueue=false,waActive
 const waDialog=$('wa-dialog')
@@ -703,6 +740,9 @@ function waPlan(){
 }
 function waDraw(){
  $('ia-state').textContent='Redação por IA · '+(iaConfig.ativa?'autorizada':'pausada')
+ $('monitor-toggle').disabled=!tudo()
+ $('monitor-toggle').textContent=iaConfig.validar?'Desativar para novas ofertas':'Ativar conferência e reposição'
+ $('monitor-info').textContent=iaConfig.validar?(iaConfig.ativa?'Conferência solicitada para novas ofertas da IA. Requer serviço conectado e IDs da Shopee.':'Conferência pausada com a fila da IA.'):'Conferência desativada para novas ofertas. As já monitoradas continuam em conferência, sem reposição.'
  $('ia-toggle').disabled=!tudo()
  $('ia-toggle').textContent=iaConfig.ativa?'Pausar fila por IA':'Habilitar fila por IA'
  $('ia-last').textContent=iaConfig.ultima?'Última preparação em '+new Date(iaConfig.ultima).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Nenhuma preparação registrada. Requer serviço configurado.'
@@ -725,6 +765,11 @@ function waDraw(){
    aviso.textContent=motivo?'Revisar · '+motivo:'Ver prévia revisada'
    btn.querySelector('b').append(aviso)
   }
+  if(item.registro?.monitorada){
+   const status=document.createElement('small')
+   status.textContent=situacao(item.registro)||'Preço conferido na Shopee'
+   btn.querySelector('b').append(status)
+  }
   btn.onclick=()=>{
    waActive={...item,data,snapshot:JSON.stringify(p),aviso:cfg.aviso,queued:waQueue}
    $('wa-title').textContent=p.nome
@@ -734,7 +779,7 @@ function waDraw(){
    waActive.titulo=sugestao.titulo
    $('wa-desc').value=descricao(p.nome,sugestao.itens)
    $('wa-source').textContent=waQueue?'':sugestao.fonte==='cadastro'?'Do cadastro.':sugestao.itens.length?'Sugestão extraída do título. Confira antes de aprovar.':'Título sem detalhes suficientes. Complete o campo acima.'
-   const revisao=waQueue&&p.prog==='shopee'&&iaConfig.ativa
+   const revisao=waQueue&&!item.registro?.monitorada&&p.prog==='shopee'&&iaConfig.ativa
    $('wa-aplicar').hidden=$('wa-anterior').hidden=!revisao
    $('wa-anterior').open=false
    $('wa-original').textContent=revisao?item.txt:''

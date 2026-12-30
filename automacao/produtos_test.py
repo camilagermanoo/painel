@@ -163,6 +163,18 @@ with sync_playwright() as pw:
     p.click('#wa-aplicar')
     assert 'Reabra' in p.inner_text('#wa-notice')
     assert p.evaluate('async()=> (await refFila.get()).data().itens.teste.txt')=='Alterado em outra sessão'
+    p.click('#wa-close')
+    p.click('#ia-state')
+    p.once('dialog', lambda d: d.accept())
+    p.click('#monitor-toggle')
+    assert 'solicitada' in p.inner_text('#monitor-info')
+    p.click('#ia-toggle')
+    assert 'pausada' in p.inner_text('#monitor-info')
+    p.once('dialog', lambda d: d.accept())
+    p.click('#ia-toggle')
+    assert 'solicitada' in p.inner_text('#monitor-info')
+    p.click('#monitor-toggle')
+    assert 'desativada' in p.inner_text('#monitor-info')
     assert not errors
     print('Produtos OK')
     browser.close()

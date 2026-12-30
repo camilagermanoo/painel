@@ -2,6 +2,7 @@
 const {webcrypto:crypto}=require('node:crypto')
 const {setTimeout:esperar}=require('node:timers/promises')
 const {caracteristicas,descricao,montarOferta,revisarOferta}=require('./destaques.cjs')
+const {consultar,identidade}=require('./validacao.cjs')
 const base='https://api.github.com/repos/camilagermanoo/painel'
 const zona={timeZone:'America/Sao_Paulo'}
 const dia=t=>t.toLocaleDateString('sv-SE',zona)
@@ -31,7 +32,7 @@ function prioridadeOferta(p){
  const taxa=Number.isFinite(p.pct)&&p.pct>0&&p.pct<=100?p.pct:0
  return (tech?2:0)+(1-p.preco/p.antigo)*0.8+taxa/100*0.2
 }
-function escolher(docs,agora){
+function escolher(docs,agora,reserva){
  if(docs['config/redacao']?.ativa!==true)return
  const data=dia(agora),ocupados=[],ids=new Set(),nomes=new Set(),links=new Set()
  const chave=s=>String(s).trim().toLowerCase()
@@ -51,12 +52,16 @@ function escolher(docs,agora){
    nomes.add(chave(x.produto))
   }
  }
- const m=Array.from({length:39},(_,i)=>540+i*20).find(n=>n>minutos(hora(agora))&&ocupados.every(o=>Math.abs(o-n)>=20))
+ const geral=docs['config/geral']||{}
+ const inicio=minutos(geral.de||'09:00'),fim=minutos(geral.ate||'22:00')
+ const limite=Math.min(39,Number(geral.n??39))
+ if(!Number.isInteger(limite)||ocupados.length>=limite)return
+ const m=Array.from({length:39},(_,i)=>540+i*20).find(n=>n>=inicio&&n<fim&&(reserva?n===minutos(reserva):n>minutos(hora(agora)))&&ocupados.every(o=>Math.abs(o-n)>=20))
  if(m===undefined)return
  const horario=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
  const alvo=new Date(data+'T'+horario+':00-03:00')
  const ofertas=Object.entries(docs).filter(([k,p])=>k.startsWith('produtos/')&&
-   elegivel(p,alvo)&&!ids.has(k.slice(9))&&!nomes.has(chave(p.nome))&&!links.has(p.whatsapp))
+   (!docs['config/redacao'].validar||identidade(p,k.slice(9)))&&elegivel(p,alvo)&&!ids.has(k.slice(9))&&!nomes.has(chave(p.nome))&&!links.has(p.whatsapp))
  ofertas.sort(([,a],[,b])=>prioridadeOferta(b)-prioridadeOferta(a))
  if(ofertas.length)return {data,horario,pid:ofertas[0][0].slice(9),p:ofertas[0][1]}
 }
@@ -81,8 +86,7 @@ async function ciclo({ler,salvar,ia=redigir,relogio=()=>new Date()}){
  if(!item)return 'sem oferta'
  const {data,horario,pid,p}=item,{titulo,itens:ds}=caracteristicas(p.nome,p.destaques)
  const ordem=await ia(p.nome,ds)
- if(!Array.isArray(ordem)||![2,3].includes(ordem.length)||new Set(ordem).size!==ordem.length||
-    !ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length))return 'recusada'
+ if(!ordemValida(ordem,ds))return 'recusada'
  const desc=descricao(p.nome,ordem.map(i=>ds[i]))
  if(desc.length>150)return 'recusada'
  const b=await ler(),docs=b.dados.docs
@@ -94,6 +98,7 @@ async function ciclo({ler,salvar,ia=redigir,relogio=()=>new Date()}){
  const fila=docs['fila/'+data]??={itens:{}}
  const id='ia-'+crypto.randomUUID()
  fila.itens[id]={pid,produto:p.nome,data,hora:horario,st:'fila',txt,origem:'ia',iaPreco:p.preco,iaAntigo:p.antigo,iaLink:p.whatsapp}
+ if(docs['config/redacao'].validar)Object.assign(fila.itens[id],{monitorada:true,textoGerado:txt,validacao:'aguardando'})
  await salvar(b)
  return 'agendada'
 }
@@ -121,15 +126,73 @@ async function repositorio(env){
   }
  }
 }
-module.exports={ciclo,escolher,repositorio}
+// Só gerencia os registros criados no modo de validação. O SHA protege contra edições concorrentes.
+async function monitorar({ler,salvar,relogio=()=>new Date(),consulta=consultar,ia=redigir}){
+ const base=await ler(),docs=base.dados.docs,cfg=docs['config/redacao']
+ if(!cfg?.ativa)return 'inativo'
+ const agora=relogio(),data=dia(agora),fila=docs['fila/'+data]?.itens||{}
+ const alvo=Object.entries(fila).find(([,x])=>{
+  if(!x?.monitorada||x.st!=='fila'||x.origem!=='ia'||x.data!==data)return false
+  const delta=Date.parse(data+'T'+x.hora+':00-03:00')-agora.getTime()
+  return delta<=600000&&delta> -1200000&&(!x.verificada||agora-x.verificada>=180000)
+ })
+ if(!alvo)return cfg.validar?'sem verificação':'inativo'
+ const [id,x]=alvo,p=docs['produtos/'+x.pid],instante=new Date(data+'T'+x.hora+':00-03:00')
+ const verificar=async(p,pid)=>{try{return await consulta(p,pid)}catch{return 'pendente'}}
+ const apta=p&&elegivel(p,new Date(Math.max(+agora,+instante)))&&x.iaLink===p.whatsapp&&x.iaPreco===p.preco&&x.iaAntigo===p.antigo&&x.produto===p.nome
+ let status=apta?await verificar(p,x.pid):'cadastro alterado'
+ if(x.txt!==x.textoGerado)status='edição manual'
+ const registrar=async()=>{
+  x.validacao=status;x.verificada=+agora
+  await salvar(base)
+  return status
+ }
+ if(!cfg.validar||!['fora do catálogo','preço divergente'].includes(status))return registrar()
+ const sim=structuredClone(docs)
+ sim['fila/'+data].itens[id].st='fora'
+ for(let i=0;i<4;i++){
+  const alternativa=escolher(sim,agora,x.hora)
+  if(!alternativa)break
+  const {pid,p:q}=alternativa
+  delete sim['produtos/'+pid]
+  if(await verificar(q,pid)!=='conferida')continue
+  const {titulo,itens}=caracteristicas(q.nome,q.destaques)
+  const ordem=await ia(q.nome,itens)
+  if(!ordemValida(ordem,itens))continue
+  const desc=descricao(q.nome,ordem.map(i=>itens[i])),aviso=docs['config/geral']?.aviso
+  if(revisarOferta(q,desc,aviso))continue
+  const txt=montarOferta(q,titulo,desc,q.whatsapp,aviso,brl)
+  const fim=relogio()
+  if(fim-instante>=1200000||fim-agora>120000||!elegivel(q,fim))break
+  x.st='fora';x.validacao=status
+  fila['ia-'+crypto.randomUUID()]={pid,produto:q.nome,data,hora:x.hora,st:'fila',origem:'ia',txt,
+   iaPreco:q.preco,iaAntigo:q.antigo,iaLink:q.whatsapp,monitorada:true,textoGerado:txt,
+   validacao:'conferida',verificada:+agora,substitui:id}
+  await salvar(base)
+  return 'substituída'
+ }
+ return registrar()
+}
+function ordemValida(ordem,ds){
+ return Array.isArray(ordem)&&[2,3].includes(ordem.length)&&new Set(ordem).size===ordem.length&&
+  ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length)
+}
+module.exports={monitorar,ciclo,escolher,repositorio}
 if(require.main===module){
  ;(async()=>{
   if(!['PAINEL_CHAVE_BASE64','PAINEL_GITHUB_TOKEN','OPENAI_API_KEY'].every(k=>process.env[k]))throw Error()
   const repo=await repositorio(process.env)
+  let proxima=0
   for(;;){
-   try{console.log(await ciclo(repo))}
+   try{
+    console.log(await monitorar(repo))
+    if(Date.now()>=proxima){
+     proxima=Date.now()+300000
+     console.log(await ciclo(repo))
+    }
+   }
    catch{console.error('Falha no ciclo. Confira permissões, formato dos dados e acesso às APIs.')}
-   await esperar(300000)
+   await esperar(60000)
   }
  })().catch(()=>{console.error('Configure os segredos do servidor.');process.exitCode=1})
 }

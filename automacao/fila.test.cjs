@@ -113,3 +113,56 @@ test('revisão compara cadastro, link, preços, economia e aviso privado',async(
  assert.equal(await ciclo(f),'recusada')
  assert.ok(!f.docs['fila/2026-01-02'])
 })
+
+const {monitorar}=require('./fila.cjs')
+const {consultar}=require('./validacao.cjs')
+async function agenda(){
+ const f=criar()
+ f.docs['config/redacao'].validar=true
+ Object.assign(f.docs['produtos/123'],{shopId:'45',itemId:'123'})
+ assert.equal(await ciclo(f),'agendada')
+ f.itens=f.docs['fila/2026-01-02'].itens
+ f.item=Object.values(f.itens)[0]
+ f.relogio=()=>new Date('2026-01-02T08:56:00-03:00')
+ return f
+}
+test('confere oferta por ID e distingue mudança, ausência e erro',async()=>{
+ const p={...produto(),shopId:45,itemId:123}
+ const n={shopId:45,itemId:123,priceMin:79.9,priceMax:79.9,priceDiscountRate:20,productName:p.nome}
+ const sim=nodes=>consultar(p,'123',{SHOPEE_APP_ID:'123',SHOPEE_SECRET:'teste'},async(url,opts)=>{
+  assert.match(opts.body,/shopId:45,itemId:123/)
+  return Response.json({data:{productOfferV2:{nodes}}})
+ })
+ assert.equal(await sim([n]),'conferida')
+ assert.equal(await sim([{...n,priceMax:83}]),'preço divergente')
+ assert.equal(await sim([]),'fora do catálogo')
+ assert.equal(await sim(null),'pendente')
+})
+test('pausa, falha de rede, retomada e proteção de edição',async()=>{
+ const f=await agenda()
+ f.docs['config/redacao'].ativa=false
+ assert.equal(await monitorar(f),'inativo')
+ f.docs['config/redacao'].ativa=true
+ f.consulta=async()=>{throw Error()}
+ assert.equal(await monitorar(f),'pendente')
+ assert.equal(f.item.st,'fila')
+ f.relogio=()=>new Date('2026-01-02T09:01:00-03:00')
+ f.consulta=async()=> 'conferida'
+ assert.equal(await monitorar(f),'conferida')
+ f.item.txt='Editada'
+ f.relogio=()=>new Date('2026-01-02T09:05:00-03:00')
+ assert.equal(await monitorar(f),'edição manual')
+})
+test('substitui apenas com reserva conferida no mesmo horário e preserva histórico',async()=>{
+ const f=await agenda()
+ const link='https://s.shopee.com.br/segunda'
+ const nome='Mouse sem fio'
+ f.docs['produtos/456']={...produto(),nome,iaNome:nome,iaLink:link,whatsapp:link,shopId:'45',itemId:'456'}
+ f.consulta=async(p,id)=>id==='456'?'conferida':'preço divergente'
+ assert.equal(await monitorar(f),'substituída')
+ assert.equal(f.item.st,'fora')
+ const ativas=Object.values(f.itens).filter(x=>x.st==='fila')
+ assert.equal(ativas.length,1)
+ assert.equal(ativas[0].hora,'09:00')
+ assert.ok(ativas[0].txt.endsWith(link))
+})

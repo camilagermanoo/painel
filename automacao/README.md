@@ -25,3 +25,13 @@ Execute `node automacao/teste.cjs` e `node automacao/fila.test.cjs`. O teste de 
 Quando o cadastro não contém destaques, o painel sugere especificações presentes no título do anúncio e encurta o cabeçalho da mensagem. A extração local funciona sem chave e sem chamada externa. Com a redação autorizada e a Prompt API do navegador já disponível, o modelo local pode selecionar e ordenar os trechos. O painel não baixa o modelo. Uma edição manual prevalece sobre respostas tardias. A sugestão não comprova as alegações da loja.
 
 O serviço Node usa a mesma extração quando o produto autorizado tem o campo vazio e só prepara a fila se encontrar pelo menos dois destaques válidos. Validade, autorização por produto e envio manual continuam em vigor. O código de extração está embutido também no HTML para manter a política de scripts do painel. O teste de paridade detecta diferenças.
+
+## Conferência e reposição da fila da IA
+
+Atualize o serviço Node deste repositório e configure também SHOPEE_APP_ID e SHOPEE_SECRET no gerenciador de segredos do servidor. Não informe as chaves no painel. O GitHub Pages sozinho não executa o serviço. Não é necessário modificar o robô de busca.
+
+Em Produtos, confira os IDs numéricos de loja e item da Shopee, a validade, os destaques, o preço e o link. O serviço também reconhece IDs de cadastro no formato shopee-LOJA-ITEM. Em WhatsApp, abra Redação por IA, habilite a fila e ative a conferência. A opção só se aplica a novas reservas da IA. Não modifica filas do robô ou manuais. O painel registra o pedido de ativação, sem confirmar conexão com o servidor.
+
+O serviço tenta preparar uma oferta a cada cinco minutos nos horários disponíveis da grade de 09h a 21h40, respeitando o limite salvo. Verifica a fila a cada minuto. A partir de dez minutos antes da reserva, consulta productOfferV2, conferindo identidade, nome, preços mínimo e máximo e desconto percentual arredondado. O preço anterior vem do cadastro. A consulta não comprova estoque, preço final do checkout ou atribuição da comissão.
+
+A fila libera os atalhos de compartilhamento monitorados apenas durante os 20 minutos reservados e com conferência de menos de cinco minutos. Uma falha de API mantém a pendência. Saída do catálogo ou divergência de preço permite testar até quatro alternativas autorizadas, preservando o histórico. A pausa da IA suspende a preparação e as conferências. Ao desativar só a opção de conferência, ofertas já monitoradas continuam em conferência sem reposição. Para editar uma oferta monitorada, retire-a da fila e prepare outra manualmente. Nenhuma mensagem é enviada pelo serviço.
