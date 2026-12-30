@@ -121,11 +121,11 @@ async function repositorio(env){
    const claro=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(c.iv)},key,bytes(c.d))
    return {sha,dados:JSON.parse(Buffer.from(claro))}
   },
-  async salvar({sha,dados}){
+  async salvar({sha,dados},message='Atualiza fila de ofertas'){
    const iv=crypto.getRandomValues(new Uint8Array(12))
    const d=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,Buffer.from(JSON.stringify(dados)))
    const content=b64(JSON.stringify({v:1,iv:b64(iv),d:b64(d)}))
-   await api('/contents/dados.json',{method:'PUT',body:JSON.stringify({branch:'main',sha,content,message:'Atualiza fila de ofertas'})})
+   await api('/contents/dados.json',{method:'PUT',body:JSON.stringify({branch:'main',sha,content,message})})
   }
  }
 }
@@ -180,9 +180,7 @@ function ordemValida(ordem,ds){
  return Array.isArray(ordem)&&[2,3].includes(ordem.length)&&new Set(ordem).size===ordem.length&&
   ordem.every(i=>Number.isInteger(i)&&i>=0&&i<ds.length)
 }
-function assinaturaPreco(p){
- return JSON.stringify([p.nome,p.prog,p.preco,p.antigo,p.shopId,p.itemId,p.varia,p.cupom])
-}
+const assinaturaPreco=comercial.assinatura
 async function conferirProduto({ler,salvar,consulta=consultar,relogio=()=>new Date()}){
  const base=await ler(),docs=base.dados.docs
  const pedido=Object.entries(docs).filter(([k,v])=>k.startsWith('config/preco-')&&v?.estado==='solicitada').sort((a,b)=>a[1].em-b[1].em)[0]?.[1]
@@ -193,8 +191,7 @@ async function conferirProduto({ler,salvar,consulta=consultar,relogio=()=>new Da
   for(const [k,h] of Object.entries(docs)){
    if(!k.startsWith('historico/')||!h?.acompanhar||h.tentativa===hoje)continue
    const id=k.slice('historico/'.length),p=docs['produtos/'+id]
-   if(p?.prog!=='shopee'||h.chave!==comercial.chave(p)||!identidade(p,id)||p.cupom||p.varia)continue
-   if(h.pontos.some(x=>x.fonte==='shopee'&&x.data===hoje))continue
+   if(comercial.situacao(p,id,h,hoje).estado!=='aguardando')continue
    h.tentativa=hoje
    try{h.estado=await observar(docs,p,id,consulta,instante)}catch{h.estado='pendente'}
    h.em=+instante

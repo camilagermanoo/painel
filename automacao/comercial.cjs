@@ -5,6 +5,30 @@ const comercial=(()=>{
  const dinheiro=n=>Number.isFinite(n)&&Math.round(n*100)>0&&Number.isSafeInteger(Math.round(n*100))
  const normal=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ')
  const chave=p=>JSON.stringify([p.prog,p.itemId&&p.shopId?[String(p.shopId),String(p.itemId)]:normal(p.nome)])
+ function identidade(p,pid){
+  const m=/^shopee-([1-9]\d{0,15})-([1-9]\d{0,15})$/.exec(pid)
+  const loja=String(p.shopId||m?.[1]||''),item=String(p.itemId||m?.[2]||'')
+  if(![loja,item].every(s=>/^[1-9]\d{0,15}$/.test(s)&&Number.isSafeInteger(+s)))return
+  return {loja,item}
+ }
+ function elegivelDiaria(p,id){
+  return !!(p?.prog==='shopee'&&identidade(p,id)&&dinheiro(p.preco)&&p.nome?.trim()&&!p.cupom&&!p.varia)
+ }
+ function situacao(p,id,h,hoje){
+  const apto=elegivelDiaria(p,id),ativo=!!(p&&h?.acompanhar&&h.chave===chave(p))
+  if(!ativo)return {ativo,apto}
+  const c=h.conferencia,atual=c?.data===hoje&&c.nome===p.nome&&c.preco===p.preco&&c.antigo===p.antigo
+  const registrado=h.pontos?.find(x=>x.fonte==='shopee'&&x.data===hoje)
+  let estado='aguardando'
+  if(!apto)estado='revisar cadastro'
+  else if(atual)estado=c.estado
+  else if(registrado)estado=registrado.valor!==p.preco?'preço divergente':'revisar cadastro'
+  else if(h.tentativa===hoje)estado=h.estado||'pendente'
+  return {ativo,apto,estado,em:atual?c.em||h.em:h.em,observado:!!registrado}
+ }
+ function assinatura(p){
+  return JSON.stringify([p.nome,p.prog,p.preco,p.antigo,p.shopId,p.itemId,p.varia,p.cupom])
+ }
  const nomeVenda=(programa,nome)=>JSON.stringify([programa,normal(nome)])
  function historico(docs,id,p){
   const k='historico/'+id,identidade=chave(p)
@@ -24,7 +48,7 @@ const comercial=(()=>{
   if(p.prog!=='shopee'||p.cupom||p.varia)return
   if(!['conferida','preço divergente','nome divergente','fora do catálogo'].includes(estado))return
   const h=historico(docs,id,p)
-  h.conferencia={data:dia(quando),estado,nome:p.nome,preco:p.preco,antigo:p.antigo}
+  h.conferencia={data:dia(quando),em:+quando,estado,nome:p.nome,preco:p.preco,antigo:p.antigo}
   registrar(docs,id,p,estado==='conferida'?p.preco:valor,'shopee',quando)
  }
  function demanda(vendas,hoje){
@@ -92,6 +116,6 @@ const comercial=(()=>{
   }
   return m
  }
- return {dia,chave,registrar,conferir,demanda,analisar,mapa}
+ return {dia,chave,identidade,elegivelDiaria,situacao,assinatura,registrar,conferir,demanda,analisar,mapa}
 })()
 module.exports=comercial

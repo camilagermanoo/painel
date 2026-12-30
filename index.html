@@ -20,11 +20,19 @@ const grava=async fn=>{for(let i=0;;i++){const d=copia(docs);fn(d);const r=JSON.
 let fila=Promise.resolve();const muda=fn=>{const p=fila.then(()=>grava(fn));fila=p.catch(()=>{});return p};
 // Revalida o produto e a fila a cada tentativa de escrita, inclusive após conflito no GitHub.
 const doc=path=>({
- rastrear:(id,identidade,ativo)=>muda(d=>{
-  const p=d['produtos/'+id]
-  if(!p||p.prog!=='shopee'||comercial.chave(p)!==identidade)throw Error('Cadastro alterado')
-  if(d[path]?.chave!==identidade)d[path]={chave:identidade,pontos:[]}
-  d[path].acompanhar=ativo
+ rastrear:(itens,ativo)=>muda(d=>{
+  // Revalida o lote inteiro a cada tentativa, inclusive depois de um conflito de versão.
+  for(const {id,antes} of itens){
+   const p=d['produtos/'+id],h=d['historico/'+id]
+   if(!p||p.prog!=='shopee'||comercial.assinatura(p)!==antes||ativo&&!comercial.elegivelDiaria(p,id))throw Error('Cadastro alterado')
+   const acompanha=h?.chave===comercial.chave(p)&&h.acompanhar
+   if(!!acompanha===ativo)throw Error('Preferência alterada')
+  }
+  for(const {id} of itens){
+   const k='historico/'+id,chave=comercial.chave(d['produtos/'+id])
+   if(d[k]?.chave!==chave)d[k]={chave,pontos:[]}
+   d[k].acompanhar=ativo
+  }
  }),
  alternarEnvio:(grupo,ativo)=>muda(d=>{
   const config=d[path]
@@ -87,6 +95,30 @@ const comercial=(()=>{
  const dinheiro=n=>Number.isFinite(n)&&Math.round(n*100)>0&&Number.isSafeInteger(Math.round(n*100))
  const normal=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ')
  const chave=p=>JSON.stringify([p.prog,p.itemId&&p.shopId?[String(p.shopId),String(p.itemId)]:normal(p.nome)])
+ function identidade(p,pid){
+  const m=/^shopee-([1-9]\d{0,15})-([1-9]\d{0,15})$/.exec(pid)
+  const loja=String(p.shopId||m?.[1]||''),item=String(p.itemId||m?.[2]||'')
+  if(![loja,item].every(s=>/^[1-9]\d{0,15}$/.test(s)&&Number.isSafeInteger(+s)))return
+  return {loja,item}
+ }
+ function elegivelDiaria(p,id){
+  return !!(p?.prog==='shopee'&&identidade(p,id)&&dinheiro(p.preco)&&p.nome?.trim()&&!p.cupom&&!p.varia)
+ }
+ function situacao(p,id,h,hoje){
+  const apto=elegivelDiaria(p,id),ativo=!!(p&&h?.acompanhar&&h.chave===chave(p))
+  if(!ativo)return {ativo,apto}
+  const c=h.conferencia,atual=c?.data===hoje&&c.nome===p.nome&&c.preco===p.preco&&c.antigo===p.antigo
+  const registrado=h.pontos?.find(x=>x.fonte==='shopee'&&x.data===hoje)
+  let estado='aguardando'
+  if(!apto)estado='revisar cadastro'
+  else if(atual)estado=c.estado
+  else if(registrado)estado=registrado.valor!==p.preco?'preço divergente':'revisar cadastro'
+  else if(h.tentativa===hoje)estado=h.estado||'pendente'
+  return {ativo,apto,estado,em:atual?c.em||h.em:h.em,observado:!!registrado}
+ }
+ function assinatura(p){
+  return JSON.stringify([p.nome,p.prog,p.preco,p.antigo,p.shopId,p.itemId,p.varia,p.cupom])
+ }
  const nomeVenda=(programa,nome)=>JSON.stringify([programa,normal(nome)])
  function historico(docs,id,p){
   const k='historico/'+id,identidade=chave(p)
@@ -106,7 +138,7 @@ const comercial=(()=>{
   if(p.prog!=='shopee'||p.cupom||p.varia)return
   if(!['conferida','preço divergente','nome divergente','fora do catálogo'].includes(estado))return
   const h=historico(docs,id,p)
-  h.conferencia={data:dia(quando),estado,nome:p.nome,preco:p.preco,antigo:p.antigo}
+  h.conferencia={data:dia(quando),em:+quando,estado,nome:p.nome,preco:p.preco,antigo:p.antigo}
   registrar(docs,id,p,estado==='conferida'?p.preco:valor,'shopee',quando)
  }
  function demanda(vendas,hoje){
@@ -174,7 +206,7 @@ const comercial=(()=>{
   }
   return m
  }
- return {dia,chave,registrar,conferir,demanda,analisar,mapa}
+ return {dia,chave,identidade,elegivelDiaria,situacao,assinatura,registrar,conferir,demanda,analisar,mapa}
 })()
 </script>
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
@@ -394,6 +426,19 @@ dialog .row{row-gap:8px}#pr-texto,#wa-preview{background:#f7f8fc;border-radius:1
 #ic-dados strong{font-size:24px;line-height:1.1}
 #ic-dados small{color:var(--mute)}
 #ic-filtros{margin-top:12px}
+#ic-diario{margin-bottom:16px;padding:0 20px}
+#ic-diario summary{cursor:pointer;padding:15px 0;font-weight:600;font-size:15px}
+#ic-diario summary span{display:inline-block;margin-left:14px;font-size:13px;font-weight:500;color:var(--mute)}
+#ic-diario[open] summary{border-bottom:1px solid var(--line)}
+#ic-diario p{font-size:14px;line-height:1.6;margin:12px 0}
+#ic-diario .row{margin-bottom:16px}
+#ic-diario a{font-weight:600;font-size:13px;color:var(--mark);padding:6px}
+#ic-diario button{font-size:13px}
+@media(max-width:620px){
+ #ic-diario{padding-inline:15px;margin-bottom:10px}
+ #ic-diario summary span{display:block;margin:5px 0 0 17px}
+ #ic-diario .row button{flex:auto}
+}
 #ic-busca{flex:1 1 205px}
 #ic-filtros select{font-size:13px}
 #ranking details{border-top:1px solid var(--line)}
@@ -503,6 +548,15 @@ dialog .row{row-gap:8px}#pr-texto,#wa-preview{background:#f7f8fc;border-radius:1
 <section id="s-inteligencia" class="band" hidden>
  <div class="in">
   <div id="ic-dados"></div>
+  <details class="surface" id="ic-diario">
+   <summary>Preços diários da Shopee <span id="ic-diario-resumo"></span></summary>
+   <p id="ic-diario-info" role="status"></p>
+   <p class="mute">Escolha um anúncio no ranking ou acompanhe todos os elegíveis do catálogo atual. A coleta requer o serviço de preços configurado. O cadastro e as mensagens ficam como estão.</p>
+   <div class="row"><button id="ic-ativar">Acompanhar todos</button><button id="ic-pausar">Pausar todos</button>
+    <button id="ic-seguindo" class="txt">Ver acompanhados</button>
+    <a href="https://github.com/camilagermanoo/painel/blob/main/automacao/README.md#preços-diários-da-shopee" target="_blank" rel="noopener noreferrer">Como configurar</a>
+   </div>
+  </details>
   <div class="surface">
    <div class="row sp"><h2>Ranking de ofertas</h2><button id="ic-como" class="txt">Como funciona a nota?</button></div>
    <div id="ic-filtros" class="row">
@@ -674,9 +728,7 @@ $('plot').onpointerleave=()=>{$('tip').hidden=true;draw()};
 
 function vendas(){const q=$('q').value.toLowerCase(),s=$('fst').value,a=all('vendas').filter(v=>(!s||v.st==s)&&(!q||(v.produto+' '+(v.pedido||'')).toLowerCase().includes(q))).sort((x,y)=>y.data<x.data?-1:y.data>x.data?1:0);
  $('t-ven').innerHTML=a.length?`<p class="mute">${a.length} vendas, ${brl(sum(a.filter(v=>v.st!='cancelada'),'com'))} em comissões não canceladas</p><table class="stack"><thead><tr><th>Data</th><th>Produto</th><th>Programa</th><th>Canal</th><th>Situação</th><th class="r">Venda</th><th class="r">Comissão</th><th></th></tr></thead><tbody>${a.slice(0,lim).map(v=>`<tr><td>${esc(br(v.data))}</td><td>${esc(v.produto)}</td><td>${esc(PROG[v.prog])}</td><td>${esc(CAN[v.canal])}</td><td>${esc(ST[v.st])}</td><td class="r">${brl(v.valor)}</td><td class="r">${brl(v.com)}</td><td><button class="txt" data-ev="${esc(v.id)}">Editar</button><button class="txt" data-dv="${esc(v.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>${a.length>lim?'<button id="mais">Mostrar mais</button>':''}`:'<p class="empty">Nenhuma venda encontrada.</p>'}
-function assinaturaPreco(p){
- return JSON.stringify([p.nome,p.prog,p.preco,p.antigo,p.shopId,p.itemId,p.varia,p.cupom])
-}
+const assinaturaPreco=comercial.assinatura
 let consultas=new Map(),previaProduto
 function resultadoPreco(id,p){
  const r=consultas.get(id)
@@ -718,7 +770,7 @@ $('t-pro').addEventListener('click',async e=>{
  const {revisar,preco}=e.target.dataset,id=revisar||preco,p=prods.get(id)
  if(!p||!okdb())return
  if(preco){
-  if(!(/^shopee-[1-9]\d*-[1-9]\d*$/.test(id)||p.shopId&&p.itemId))return toast('Em Editar, informe os IDs da loja e do produto na Shopee.')
+  if(!comercial.identidade(p,id))return toast('Em Editar, informe os IDs da loja e do produto na Shopee.')
   if(!(p.antigo>p.preco&&p.preco>0)||p.varia||p.cupom)return toast('Confira os preços e as condições da oferta em Editar.')
   e.target.disabled=true
   try{
@@ -769,6 +821,51 @@ function indicadores(){
  diaIC=hoje
  oportunidades=new Map([...prods].map(([id,p])=>[id,comercial.analisar(p,historicos.get(id),vendas,hoje)]))
 }
+function diarios(){
+ const hoje=comercial.dia(Date.now())
+ return [...prods].filter(([,p])=>p.prog==='shopee').map(([id,p])=>({
+  id,antes:comercial.assinatura(p),...comercial.situacao(p,id,historicos.get(id),hoje)
+ }))
+}
+function resumoDiario(){
+ const todos=diarios(),ativos=todos.filter(x=>x.ativo)
+ const prontos=todos.filter(x=>x.apto&&!x.ativo).length
+ const ok=ativos.filter(x=>x.estado==='conferida').length
+ const espera=ativos.filter(x=>x.estado==='aguardando').length
+ const revisar=ativos.length-espera-ok
+ const ultima=Math.max(0,...ativos.map(x=>Number(x.em)||0))
+ const quando=ultima?new Date(ultima).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''
+ $('ic-diario-resumo').textContent=ativos.length?ativos.length+' em acompanhamento · '+ok+' com preço confirmado hoje':prontos?prontos+(prontos===1?' anúncio elegível':' anúncios elegíveis'):'Nenhum anúncio elegível'
+ $('ic-diario-info').textContent=ativos.length?
+  'Hoje · '+ok+' com preço confirmado · '+espera+' aguardando · '+revisar+' para revisar. '+(ultima?'Última consulta em '+quando+' (Brasília).':'Nenhuma resposta registrada pelo serviço.'):
+  'Para acompanhar, confira os IDs de loja e item e o preço da Shopee. Ofertas com cupom ou variação ficam de fora.'
+ $('ic-ativar').disabled=!prontos
+ $('ic-ativar').textContent=prontos?'Acompanhar todos ('+prontos+')':'Acompanhar todos'
+ $('ic-pausar').disabled=!ativos.length
+ $('ic-seguindo').hidden=!ativos.length
+}
+async function acompanharPrecos(itens,ativar,botao){
+ if(!okdb()||!itens.length||botao.disabled)return
+ botao.disabled=true
+ try{
+  await write(()=>db.doc('historico/'+itens[0].id).rastrear(itens,ativar))
+  toast(ativar?'Acompanhamento solicitado. Aguarde a resposta do serviço.':'Acompanhamento diário pausado.')
+ }catch{toast('Não foi possível salvar. Confira se o cadastro mudou e tente novamente.')}
+ finally{botao.disabled=false;resumoDiario()}
+}
+for(const ativar of [true,false]){
+ const botao=$(ativar?'ic-ativar':'ic-pausar')
+ botao.onclick=()=>{
+  const itens=diarios().filter(x=>ativar?x.apto&&!x.ativo:x.ativo)
+  const total=itens.length+(itens.length===1?' anúncio':' anúncios')
+  const pergunta=ativar?'Acompanhar o preço de '+total+' da Shopee todos os dias? Inclui todo o catálogo elegível, mesmo fora dos filtros.':'Pausar o acompanhamento dos '+total+' da Shopee, inclusive fora dos filtros? O histórico será mantido.'
+  if(itens.length&&confirm(pergunta))acompanharPrecos(itens,ativar,botao)
+ }
+}
+$('ic-seguindo').onclick=()=>{
+ $('ic-busca').value='';$('ic-loja').value='';$('ic-modo').value='seguindo';limIC=15;ranking()
+ $('ic-modo').focus()
+}
 function painelOferta(id,p,r){
  const hist=historicos.get(id),ativo=hist?.chave===comercial.chave(p)&&hist.acompanhar
  const serie=r.pontos.slice().reverse().sort((a,b)=>b.data.localeCompare(a.data))
@@ -778,10 +875,9 @@ function painelOferta(id,p,r){
  const demanda=r.quantidade===0?'Sem vendas confirmadas nos últimos 30 dias.':r.quantidade>r.anterior?'Mais vendas que nos 30 dias anteriores.':r.quantidade===r.anterior?'Vendas estáveis nos dois períodos.':'Menos vendas que nos 30 dias anteriores.'
  const historico=serie.map(x=>`<div><time title="${esc(br(x.data))}">${esc(br(x.data).slice(0,5))}</time><span><i style="width:${x.valor/max*100}%"></i></span><span>${brl(x.valor)} · ${x.fonte==='shopee'?'Shopee':'Cadastro'}</span></div>`).join('')
  const comparacao=p.prog!=='shopee'?'':r.base?`Mediana de ${brl(r.base)} em ${r.amostras} dias observados. `+(r.economia===null?'Sem preço atual.':r.economia===0?'Mesmo preço do cadastro.':`Cadastro ${percentual(Math.abs(r.economia))} ${r.economia>0?'abaixo':'acima'} da mediana.`):`${r.amostras} de 3 dias necessários para comparar com a mediana.`
- const ids=/^shopee-([1-9]\d{0,15})-([1-9]\d{0,15})$/.exec(id)
- const temIds=[p.shopId||ids?.[1],p.itemId||ids?.[2]].every(v=>/^[1-9]\d{0,15}$/.test(v)&&Number.isSafeInteger(+v))
- const pode=p.prog==='shopee'&&temIds&&p.preco>0&&!p.varia&&!p.cupom
- const ajuda=p.prog!=='shopee'?'Histórico de cadastro. A consulta automática está disponível na Shopee.':!temIds?'Informe os IDs da loja e do produto em Editar.':!pode?'Confira o preço e as condições da oferta.':'A consulta diária requer o serviço de preços em execução.'
+ const temIds=comercial.identidade(p,id)
+ const {apto:pode,estado}=comercial.situacao(p,id,hist,diaIC)
+ const ajuda=ativo?'Acompanhamento diário · '+(estado==='aguardando'?'aguardando consulta de hoje':estado)+'.':p.prog!=='shopee'?'Histórico de cadastro. A consulta automática está disponível na Shopee.':!temIds?'Informe os IDs da loja e do produto em Editar.':!pode?'Confira o preço e as condições da oferta.':'A consulta diária requer o serviço de preços em execução.'
  return `<div class="ic-painel">
  ${r.alertas.length?'<p class="sinal">'+esc(r.alertas.join(' · '))+'. Confira a loja antes de divulgar.</p>':''}
  <div class="ic-grades"><div><h3>Histórico de preços</h3>
@@ -796,6 +892,7 @@ function painelOferta(id,p,r){
  ${pode||ativo?'<button data-acompanhar="'+esc(id)+'">'+(ativo?'Pausar acompanhamento':'Acompanhar preço diário')+'</button>':''}</div></div>`
 }
 function ranking(){
+ resumoDiario()
  const alvo=$('ranking'),aberto=alvo.querySelector('details[open]')?.dataset.ofertaIc
  const todos=[...oportunidades].map(([id,r])=>({id,r,p:prods.get(id)}))
  const metricas=[['produtos',todos.length,'No catálogo'],['inteligencia',todos.filter(x=>x.r.base&&x.r.economia>0&&!x.r.alertas.length).length,'Abaixo da mediana'],['pesquisa',todos.filter(x=>x.r.alertas.length).length,'Para revisar']]
@@ -835,14 +932,9 @@ $('ranking').addEventListener('click',async e=>{
   produtos();location.hash='produtos'
   return
  }
- if(acompanhar&&okdb()){
-  const p=prods.get(acompanhar),h=historicos.get(acompanhar),k=comercial.chave(p)
-  const ativar=!(h?.chave===k&&h.acompanhar)
-  e.target.disabled=true
-  try{
-   await write(()=>db.doc('historico/'+acompanhar).rastrear(acompanhar,k,ativar))
-   toast(ativar?'Acompanhamento solicitado. Requer o serviço da Shopee.':'Acompanhamento diário pausado.')
-  }catch(err){fail(err)}finally{e.target.disabled=false}
+ if(acompanhar){
+  const item=diarios().find(x=>x.id===acompanhar)
+  if(item)await acompanharPrecos([item],!item.ativo,e.target)
  }
 })
 
@@ -876,8 +968,7 @@ function agentes(){
  linha('Redação por IA',iaConfig.ativa?'Autorizada':'Pausada','Última preparação · '+quando(iaConfig.ultima),'whatsapp')
  evento(iaConfig.ultima,'Redação por IA','Oferta preparada na fila')
  const ativas=fila.filter(x=>x.data===hoje).sort((a,b)=>a.hora.localeCompare(b.hora))
- const diarias=[...historicos].filter(([id,h])=>h.acompanhar&&prods.has(id)&&comercial.chave(prods.get(id))===h.chave)
-  .map(([pid,h])=>({pid,em:h.em,estado:h.conferencia?.data===comercial.dia(Date.now())?h.conferencia.estado:h.estado||'aguardando'}))
+ const diarias=diarios().filter(x=>x.ativo).map(x=>({pid:x.id,em:x.em,estado:x.estado}))
  const verificacoes=[...diarias,...consultas.values(),...fila.filter(x=>x.monitorada).map(x=>({pid:x.pid,em:x.verificada,estado:x.validacao||'aguardando'}))]
  let pendentes=0,alertas=0
  for(const r of verificacoes){
@@ -886,9 +977,9 @@ function agentes(){
   if(r.estado==='solicitada'&&Date.now()-r.em>600000)alertas++
   else if(['solicitada','aguardando'].includes(r.estado))pendentes++
   else if(r.estado!=='conferida')alertas++
-  evento(r.em,'Preço · '+r.estado,p.nome)
+  if(r.estado!=='aguardando')evento(r.em,'Preço · '+r.estado,p.nome)
  }
- linha('Conferência de preços',alertas?'Revisar':pendentes?'Aguardando':'Consultas',pendentes+(pendentes===1?' pendente':' pendentes')+' · '+alertas+' para revisar'+(diarias.length?' · '+diarias.length+' em acompanhamento diário':''),'produtos',!!alertas)
+ linha('Conferência de preços',alertas?'Revisar':pendentes?'Aguardando':'Consultas',pendentes+(pendentes===1?' pendente':' pendentes')+' · '+alertas+' para revisar'+(diarias.length?' · '+diarias.length+' em acompanhamento diário':''),diarias.length?'inteligencia':'produtos',!!alertas)
  linha('Fila de hoje',ativas.length+' na fila',ativas.length?'Primeiro horário pendente · '+ativas[0].hora:'Nenhuma oferta pendente hoje.','whatsapp')
  const status=!envConfig.grupo?'Sem grupo':!envConfig.ativo?'Desativado':!iaConfig.ativa?'Pausado':'Autorizado'
  linha('Envio ao grupo',status,incertos.length?incertos.length+' tentativa(s) sem confirmação. Confira o grupo antes de repetir.':'Último aceite da API · '+quando(Math.max(0,...envios.filter(x=>x.ok&&x.tentativa).map(x=>+x.hora))),'whatsapp',!!incertos.length)

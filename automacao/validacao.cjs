@@ -1,11 +1,6 @@
 'use strict'
 const {createHash}=require('node:crypto')
-function identidade(p,pid){
- const m=/^shopee-([1-9]\d{0,15})-([1-9]\d{0,15})$/.exec(pid)
- const loja=String(p.shopId||m?.[1]||''),item=String(p.itemId||m?.[2]||'')
- if(![loja,item].every(s=>/^[1-9]\d{0,15}$/.test(s)&&Number.isSafeInteger(+s)))return
- return {loja,item}
-}
+const {identidade}=require('./comercial.cjs')
 async function consultar(p,pid,env=process.env,request=fetch,observar=()=>{}){
  const ids=identidade(p,pid)
  if(!ids)return 'sem ID'

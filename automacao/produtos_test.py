@@ -259,6 +259,31 @@ with sync_playwright() as pw:
     p.locator('#s-produtos .pd[open]').wait_for()
     assert p.input_value('#p-q')=='Câmera 00'
     assert 'mediana' in p.inner_text('.pd[open]')
+    p.evaluate('''async()=>{
+        const db=await window.claude.use('db')
+        await db.doc('produtos/2').update({shopId:45,itemId:124})
+        await db.doc('produtos/3').update({shopId:45,itemId:125,cupom:'PROMO'})
+        await db.doc('produtos/4').update({shopId:45,itemId:126,varia:true})
+    }''')
+    p.evaluate("location.hash='inteligencia'")
+    p.click('#ic-diario summary')
+    assert '(1)' in p.inner_text('#ic-ativar')
+    assert '1 em acompanhamento' in p.inner_text('#ic-diario-resumo')
+    p.once('dialog', lambda d: d.dismiss())
+    p.click('#ic-ativar')
+    assert '1 em acompanhamento' in p.inner_text('#ic-diario-resumo')
+    p.once('dialog', lambda d: d.accept())
+    p.click('#ic-ativar')
+    p.locator('#ic-diario-resumo').filter(has_text='2 em acompanhamento').wait_for()
+    assert '2 aguardando' in p.inner_text('#ic-diario-info')
+    p.click('#ic-seguindo')
+    assert p.locator('#ranking details').count()==2
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    p.once('dialog', lambda d: d.accept())
+    p.click('#ic-pausar')
+    assert p.is_disabled('#ic-pausar')
+    assert p.evaluate('async()=> (await hist.get()).data().pontos.length')==3
+    assert p.locator('#ranking details').count()==0
     p.click('#menu-toggle')
     p.click('nav a[href="#visao"]')
     p.click('#linha')

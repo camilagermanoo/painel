@@ -76,3 +76,22 @@ Use **Conferir preço** em Produtos para uma consulta avulsa. Para acompanhar di
 A série é construída a partir das novas observações. Mostra até 90 dias, com o último valor de cada dia por fonte, no banco criptografado do painel. Alterações de preço feitas no formulário são marcadas como cadastro. As consultas da Shopee só registram preços com loja, item e nome correspondentes e preço mínimo igual ao máximo, sem cupom ou variações. Uma divergência não altera o preço cadastrado. Não há importação retroativa de `precos.json`.
 
 Para avaliar o desconto, usamos a mediana dos preços observados na Shopee em pelo menos três dias distintos nos 30 dias anteriores, sem contar hoje. Se o preço cadastrado estiver igual ou acima da mediana ou o original informado for pelo menos 15% maior que ela, confira a loja antes de divulgar. O alerta indica uma diferença que merece revisão e não prova fraude. A mediana não garante preço de checkout, estoque ou frete.
+
+## Preços diários da Shopee
+
+Em [Inteligência](https://camilagermanoo.github.io/painel/#inteligencia), abra **Preços diários da Shopee**. O comando **Acompanhar todos** inclui os anúncios elegíveis do catálogo atual, inclusive fora dos filtros. Confirme a quantidade antes de ativar. Novos produtos não entram automaticamente. Para começar com um só produto, abra a linha correspondente e use **Acompanhar preço diário**. **Pausar todos** mantém as observações anteriores.
+
+O resumo separa os preços confirmados hoje, os que aguardam consulta e os que precisam de revisão. A seleção salva no painel não confirma que um serviço esteja conectado. Confira a última consulta e o histórico do anúncio. Uma alteração de preço na loja aparece no histórico e não substitui o preço usado nas mensagens.
+
+### Configuração do GitHub Actions
+
+O agendamento em nuvem é opcional. A pessoa com permissão de administração no repositório `camilagermanoo/painel` pode configurá-lo sem manter o Windows ligado. Se já utiliza o serviço contínuo para o acompanhamento diário, mantenha somente uma rotina de coleta. A busca de ofertas existente funciona de forma independente.
+
+1. Selecione um anúncio elegível em Inteligência. Confira nome, preço e IDs da loja e do produto.
+2. Em [Secrets and variables → Actions → Secrets](https://github.com/camilagermanoo/painel/settings/secrets/actions), configure `PAINEL_CHAVE_BASE64`, `SHOPEE_APP_ID` e `SHOPEE_SECRET`. Use a chave AES já autorizada para os dados do painel, em base64. Nunca use a senha de acesso, não gere outra chave e não publique valores em mensagens, arquivos, variáveis públicas ou registros. O GitHub fornece o token temporário do repositório.
+3. Abra [Preços diários da Shopee](https://github.com/camilagermanoo/painel/actions/workflows/precos-shopee.yml). Execute **Run workflow** na `main`. O teste usa permissão de leitura e consulta um anúncio acompanhado. O sucesso confirma que as duas APIs responderam. Não confirma a disponibilidade do produto e não salva preços.
+4. Para permitir as gravações programadas, em [Variables](https://github.com/camilagermanoo/painel/settings/variables/actions), crie a variável `PRECOS_DIARIOS` com o valor `ativo`. A gravação exige que o GitHub Actions possa atualizar conteúdo na main. Remova essa variável para suspender as próximas execuções automáticas na nuvem.
+
+As janelas são 09h17, 14h17 e 20h17 de Brasília. O GitHub pode atrasar ou pular uma execução. Cada rodada trata pendências, limita a coleta a 100 consultas ou três minutos e interrompe após três respostas consecutivas sem confirmação. Uma tentativa diária já salva é respeitada. A rotina relê os cadastros e as autorizações antes de gravar um único lote no banco criptografado. Em caso de conflito na gravação, prevalece a versão mais recente do repositório.
+
+Essa rotina não processa pedidos avulsos de **Conferir preço**, não prepara a fila e não envia mensagens. O serviço contínuo de consultas avulsas continua disponível. Para validar a conexão em um ambiente local já configurado com as quatro variáveis do modo `--somente-precos`, use `node automacao/precos.cjs --verificar`. Para uma rodada local com gravação dentro da janela das 9h às 22h, use `node automacao/precos.cjs --registrar`.
