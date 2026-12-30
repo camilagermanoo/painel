@@ -1,5 +1,6 @@
 """Execute com Python, Playwright e Chromium. O banco fica apenas na memória."""
 import json
+from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -30,9 +31,23 @@ with sync_playwright() as pw:
     p.click('.pd summary')
     assert 'nenhuma venda' in p.inner_text('.pd[open]')
     assert '7,49' in p.inner_text('.pd[open]')
-    for channel, code in [('whatsapp','0'), ('tiktok','tt'), ('instagram','ig')]:
-        p.click(f'.pd[open] [data-cl="{channel}"]')
-        assert p.evaluate('window.copied') == 'https://s.shopee.com.br/' + code
+    browser_context = p.context
+    browser_context.route('**/*', lambda r: r.fulfill(body='Simulação', content_type='text/html'))
+    for channel, code, host in [('whatsapp','0','wa.me'), ('tiktok','tt','www.tiktok.com'),
+                                ('instagram','ig','www.instagram.com')]:
+        link = 'https://s.shopee.com.br/' + code
+        with p.expect_popup() as popup:
+            p.click(f'.pd[open] [data-canal="{channel}"]')
+        tab = popup.value
+        dest = urlparse(tab.url)
+        assert dest.hostname == host, dest
+        tab.close()
+        msg = parse_qs(dest.query)['text'][0] if channel == 'whatsapp' else p.evaluate('window.copied')
+        assert link in msg and 'Câmera 00' in msg and '49,90' in msg
+        assert 'Comissão' not in msg and '7,49' not in msg
+        p.select_option('.pd[open] select', channel)
+        p.click('.pd[open] [data-link-loja]')
+        assert p.evaluate('window.copied') == link
     p.click('[data-pd="1"] summary')
     assert p.locator('.pd[open]').count() == 1
     p.click('[data-ep="1"]')

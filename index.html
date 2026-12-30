@@ -78,7 +78,7 @@ aside{border-right:1px solid var(--line);padding:22px 14px;position:sticky;top:0
 nav{display:grid;gap:2px}
 nav a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:500}
 .em{display:inline-block;width:1.4em;margin-right:8px;text-align:center}nav a[aria-current=page]{background:#12d3ee;color:#071523;font-weight:600}
-button,select,input,textarea{font:inherit;color:var(--ink);min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 12px}
+.pd a.canal,button,select,input,textarea{font:inherit;color:var(--ink);min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 12px}
 input,select,textarea{width:100%;border-color:#958cb8}textarea{min-height:150px}
 .row>select,.row>input{width:auto;flex:0 1 auto}
 button{cursor:pointer;font-weight:500}.pri{background:var(--acc);border-color:var(--acc);color:#10223a;font-weight:600}
@@ -97,11 +97,13 @@ th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);overflow-wrap
 .pd{border-bottom:1px solid var(--line)}.pd summary{display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 4px;cursor:pointer;list-style:none}.pd summary::-webkit-details-marker{display:none}.pd summary span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pd summary b{font-weight:600;white-space:nowrap}.pd summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}.pd[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}.pd[open] summary span{white-space:normal;overflow-wrap:anywhere;font-weight:600}.pd>div{padding:0 4px 18px}.pd p{margin:0 0 12px}
 .mute{color:var(--mute);font-size:14px}.empty{background:var(--soft);padding:28px;border-radius:10px;margin:18px 0}.empty p{max-width:60ch}
 #msg{background:var(--soft);padding:12px max(5vw,16px)}
+.pd a.canal{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.pd a.canal:hover{border-color:currentColor}
 .pd .excluir,#p-erro{color:#ac2735}
 @media(max-width:560px){
  .pd summary{gap:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto}
  .pd summary span{white-space:normal;overflow-wrap:anywhere}
- .pd .row button[data-cl]{flex:1 1 100%}
+ .pd .row a.canal{flex:1 1 100%}
 }
 dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(640px,calc(100vw - 24px));padding:22px;max-height:92vh;overflow:auto}
 dialog::backdrop{background:#0b1726aa}
@@ -178,7 +180,7 @@ dialog::backdrop{background:#0b1726aa}
 <label class="w">Nome<input id="p-nome" required></label><label class="w">Programa<select id="p-prog"></select></label>
 <label class="w">Autorizar IA até (Brasília, só Shopee)<input id="p-ia" type="datetime-local"><small>Deixe em branco para manter manual. Confira o link de afiliado, os preços e a validade. Se o título já tiver dois destaques, deixe o campo abaixo vazio. Para informar outros, separe-os com ponto e vírgula.</small></label>
 <label class="w">Características para WhatsApp<input id="p-det" maxlength="150" placeholder="Ex. Bluetooth e sensor de 1600 DPI"></label><label>Preço (R$)<input id="p-preco" inputmode="decimal"></label><label>Comissão (%)<input id="p-pct" inputmode="decimal"></label><label>Preço antigo (R$, opcional)<input id="p-antigo" inputmode="decimal"></label><label>Cupom (opcional)<input id="p-cupom"></label>
-<label class="w">Link para o Instagram<input id="p-instagram" type="url" placeholder="https://"></label><label class="w">Link para o TikTok<input id="p-tiktok" type="url" placeholder="https://"></label><label class="w">Link para o WhatsApp<input id="p-whatsapp" type="url" placeholder="https://"></label></div>
+<label class="w">Link de afiliado para usar no Instagram<input id="p-instagram" type="url" placeholder="https://"></label><label class="w">Link de afiliado para usar no TikTok<input id="p-tiktok" type="url" placeholder="https://"></label><label class="w">Link de afiliado para usar no WhatsApp<input id="p-whatsapp" type="url" placeholder="https://"></label></div>
 <p id="p-erro" role="alert" hidden></p><div class="row"><button class="pri">Salvar produto</button><button type="button" data-close>Cancelar</button></div></form></dialog>
 <dialog id="d-imp" aria-labelledby="h-imp"><h2 id="h-imp">Importar relatório</h2><p class="mute">Aceita CSV. Se o arquivo for Excel, abra e salve como CSV. Importar o mesmo relatório de novo atualiza as vendas, sem duplicar.</p>
 <div class="f"><label>Programa<select id="i-prog"></select></label><label>Canal, se o relatório não disser<select id="i-canal"></select></label><label>Arquivo CSV<input id="i-file" type="file" accept=".csv,.txt,.tsv"></label><label>Cotação (deixe 1 se estiver em reais)<input id="i-cot" inputmode="decimal" value="1"></label></div>
@@ -245,7 +247,7 @@ function produtos(){const a=[...prods].sort((x,y)=>x[1].nome.localeCompare(y[1].
  const L=a.filter(([,p])=>{const texto=normal(p.nome+' '+(PROG[p.prog]||''));return termos.every(t=>texto.includes(t))})
  const vendasPorProduto=new Map
  for(const v of vs){const k=JSON.stringify([v.prog,v.produto]);vendasPorProduto.set(k,(vendasPorProduto.get(k)||0)+1)}
- $('t-pro').innerHTML=!a.length?'<p class="empty">Cadastre o primeiro produto que você divulga, com o link de afiliado de cada canal.</p>':!L.length?'<p class="empty">Nenhum produto ou loja encontrado.</p>':`<p class="mute">${L.length>limP?'Exibindo '+limP+' de ':''}${L.length} ${L.length==1?'produto':'produtos'}. Toque em um para copiar o link ou editar.</p>`+L.slice(0,limP).map(([id,p])=>{const n=vendasPorProduto.get(JSON.stringify([p.prog,p.nome]))||0,com=CH.filter(c=>linkProduto(p[c],p.prog));return `<details name="produto" class="pd" data-pd="${esc(id)}" ${aberto===id?'open':''}><summary><span>${esc(p.nome)}<small class="wa-g">${comissao(p)}</small></span><b>${p.preco?brl(p.preco):'Sem preço'}</b></summary><div><p class="mute">${esc(PROG[p.prog])}${p.antigo>p.preco&&p.preco>0?' · De '+brl(p.antigo)+' por '+brl(p.preco):''} · ${n?n+(n==1?' venda':' vendas'):'nenhuma venda ainda'}</p><div class="row">${com.map(c=>`<button data-cl="${c}" data-id="${esc(id)}">Copiar link do ${esc(CAN[c])}</button>`).join('')}<button class="txt" data-ep="${esc(id)}">${com.length?'Editar':'Adicionar link'}</button><button class="txt excluir" data-dp="${esc(id)}">Excluir</button></div></div></details>`}).join('')+(L.length>limP?'<button id="mais-p" style="margin-top:18px">Mostrar mais</button>':'');
+ $('t-pro').innerHTML=!a.length?'<p class="empty">Cadastre o primeiro produto que você divulga, com o link de afiliado de cada canal.</p>':!L.length?'<p class="empty">Nenhum produto ou loja encontrado.</p>':`<p class="mute">${L.length>limP?'Exibindo '+limP+' de ':''}${L.length} ${L.length==1?'produto':'produtos'}. Toque em um para compartilhar ou editar.</p>`+L.slice(0,limP).map(([id,p])=>{const n=vendasPorProduto.get(JSON.stringify([p.prog,p.nome]))||0,com=CH.filter(c=>linkProduto(p[c],p.prog));return `<details name="produto" class="pd" data-pd="${esc(id)}" ${aberto===id?'open':''}><summary><span>${esc(p.nome)}<small class="wa-g">${comissao(p)}</small></span><b>${p.preco?brl(p.preco):'Sem preço'}</b></summary><div><p class="mute">${esc(PROG[p.prog])}${p.antigo>p.preco&&p.preco>0?' · De '+brl(p.antigo)+' por '+brl(p.preco):''} · ${n?n+(n==1?' venda':' vendas'):'nenhuma venda ainda'}</p><div class="row">${com.map(c=>acaoCanal(id,p,c)).join('')}</div><div class="row" style="margin-top:10px">${com.length?'<label>Link de afiliado <select aria-label="Canal do link de afiliado">'+com.map(c=>'<option value="'+c+'">'+CAN[c]+'</option>').join('')+'</select></label><button data-link-loja="'+esc(id)+'">Copiar link da loja</button>':''}<button class="txt" data-ep="${esc(id)}">${com.length?'Editar':'Adicionar link'}</button><button class="txt excluir" data-dp="${esc(id)}">Excluir</button></div></div></details>`}).join('')+(L.length>limP?'<button id="mais-p" style="margin-top:18px">Mostrar mais</button>':'');
  $('lp').innerHTML=a.map(([,p])=>`<option value="${esc(p.nome)}">`).join('');
  const k=$('o-pro').value;$('o-pro').innerHTML='<option value="">Escolha um produto</option>'+a.map(([id,p])=>`<option value="${esc(id)}">${esc(p.nome)}</option>`).join('');$('o-pro').value=prods.has(k)?k:''}
 function bot(){const a=all('envios').sort((x,y)=>y.hora-x.hora),h=ymd(new Date),w=day(h,-6),l=a.find(x=>x.ok);
@@ -256,6 +258,11 @@ const render=()=>{visao();vendas();produtos();bot();fila_();extras();waDraw()};
 const TIT={"visao":"Visão geral","whatsapp":"WhatsApp","produtos":"Produtos","pesquisa":"Pesquisa","conteudo":"Conteúdo","vitrine":"Vitrine","resultados":"Resultados","configuracao":"Configuração"},ALIAS={vendas:'resultados',bot:'whatsapp',links:'produtos'};
 function route(){let h=location.hash.slice(1);h=ALIAS[h]||h;if(!(h in TIT))h='visao';for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!='s-'+h;for(const a of document.querySelectorAll('nav a'))a.hash=='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');$('tit').textContent=TIT[h];const n=document.querySelector('nav'),c=n.querySelector('[aria-current]');if(n.scrollWidth>n.clientWidth)n.scrollLeft=c.offsetLeft-n.offsetLeft-40;draw()}
 const LOGO=$('logo').src,PS={ideia:'Ideia',pronto:'Pronto para postar',publicado:'Publicado'};
+function acaoCanal(id,p,c){
+ const destino=c==='whatsapp'?wa(texto(p,p[c])):c==='instagram'?'https://www.instagram.com/':'https://www.tiktok.com/'
+ const rotulo=c==='whatsapp'?'Abrir no WhatsApp':'Copiar legenda e abrir '+CAN[c]
+ return `<a class="canal" data-canal="${c}" data-id="${esc(id)}" target="_blank" rel="noopener noreferrer" href="${esc(destino)}">${rotulo}</a>`
+}
 let aberto=''
 function linkProduto(valor,prog){
  if(!ok(valor)||/[\s\\]/.test(valor))return false
@@ -285,7 +292,14 @@ function extras(){
 const copia=async(s,m)=>{try{await navigator.clipboard.writeText(s);toast(m)}catch{toast('O navegador não deixou copiar.')}};
 $('vt-can').onchange=extras;$('vt-cop').onclick=()=>{const a=vitr().filter(p=>p.l);a.length?copia(a.map(p=>[p.nome,p.preco?brl(p.preco):'',p.cupom?'Cupom: '+p.cupom:'',p.l].filter(Boolean).join('\n')).join('\n\n')+(cfg.aviso?'\n\n'+cfg.aviso:''),'Vitrine copiada.'):toast('Nenhum produto da vitrine tem link deste canal.')};
 document.addEventListener('change',e=>{const id=e.target.dataset?.vt;if(id){if(!okdb()){e.target.checked=!e.target.checked;return}const v=e.target.checked;write(()=>db.doc('produtos/'+id).update({vit:v})).catch(fail)}});
-document.addEventListener('click',e=>{const d=e.target.dataset||{};if(d.cl)copia(prods.get(d.id)?.[d.cl]||'','Link copiado.');
+document.addEventListener('click',e=>{const d=e.target.dataset||{};if(d.canal&&d.canal!=='whatsapp'){
+  const p=prods.get(d.id)
+  copia(texto(p,p[d.canal]),'Legenda copiada. Cole no '+CAN[d.canal]+'.')
+ }
+ if(d.linkLoja){
+  const canal=e.target.closest('.row').querySelector('select').value
+  copia(prods.get(d.linkLoja)[canal],'Link de afiliado da loja copiado.')
+ }
  if(d.ic){const x=ideias.get(d.ic);if(x){open('pro');$('p-nome').value=x.nome;$('p-prog').value=x.prog}}
  if(d.ix&&okdb()){const x={...ideias.get(d.ix)},r=db.doc('ideias/'+d.ix);write(()=>r.delete()).then(()=>toast('Ideia removida.',()=>write(()=>r.set(x)).catch(fail)),fail)}});
 $('k-data').value=ymd(new Date);
